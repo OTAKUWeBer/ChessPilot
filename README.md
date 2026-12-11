@@ -51,16 +51,16 @@ Turn on **Auto** and it repeats this every time your opponent replies: it waits,
 
 ## Supported platforms
 
-| | Windows | Linux | Android |
-| --- | --- | --- | --- |
-| **Packages** | Setup EXE or portable bundle | Portable executable, AppImage, DEB or `.run` installer | ARMv7, ARM64, x86-64 or universal APK |
-| **Requires** | x64 | x64 with X11, or a wlroots Wayland compositor with `grim` | Android 7.0+ (API 24) |
-| **Reads the board with** | Native screen capture | X11/XTEST or `grim` | Whole-display sharing |
-| **Plays moves with** | Mouse click or drag | Mouse click or drag | Touch-control service |
-| **Interface** | Window beside your board | Window beside your board | Movable floating overlay |
-| **Offline after setup** | Yes | Yes | Yes |
+| | Windows | Linux | Android | macOS (experimental) |
+| --- | --- | --- | --- | --- |
+| **Packages** | Setup EXE or portable bundle | Portable executable, AppImage, DEB or `.run` installer | ARMv7, ARM64, x86-64 or universal APK | Universal app (Apple Silicon and Intel) |
+| **Requires** | x64 | x64 with X11, or a wlroots Wayland compositor with `grim` | Android 7.0+ (API 24) | macOS 11+ |
+| **Reads the board with** | Native screen capture | X11/XTEST or `grim` | Whole-display sharing | Main-display capture (Screen Recording permission) |
+| **Plays moves with** | Mouse click or drag | Mouse click or drag | Touch-control service | Mouse click or drag (Accessibility permission) |
+| **Interface** | Window beside your board | Window beside your board | Movable floating overlay | Window beside your board |
+| **Offline after setup** | Yes | Yes | Yes | Yes |
 
-Not supported yet: macOS, iOS, and GNOME/KDE Wayland (portal) automation. See [platform evidence](docs/TESTING.md) for what has been tested and what is still open.
+The macOS app is new and not yet confirmed on a real Mac; see [macOS install notes](docs/INSTALLING.md#macos-experimental). Not supported yet: iOS, and GNOME/KDE Wayland (portal) automation. See [platform evidence](docs/TESTING.md) for what has been tested and what is still open.
 
 ## Features
 

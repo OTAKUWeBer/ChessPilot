@@ -16,6 +16,7 @@ For development builds, desktop packages are also attached to [successful main-b
 | Linux AppImage / Debian package | `ChessPilot-linux-x64-packages` artifact; unzip it to find the `.AppImage` and `.deb` |
 | Linux installer | `ChessPilot-linux-x64-installer` artifact; unzip it to find the single `*-setup.run` installer |
 | Linux bundle | `ChessPilot-linux-x64` artifact; unzip it, then extract the enclosed `.tar.gz` |
+| macOS 11+ (experimental) | `ChessPilot-macos-universal-experimental` artifact; unzip it to find `ChessPilot-VERSION-macos-universal-experimental.zip`, then unzip that to get `ChessPilot.app`. See [macOS (experimental)](#macos-experimental). |
 | Android API 24+ | Choose a release APK for your architecture. Manually requested CI runs also provide `ChessPilot-android-candidates`, which use a temporary CI signing key and require maintainer re-signing before distribution. |
 
 The current Windows installer is unsigned. Existing Android APKs use a development signing key; production signing is still a publisher task. A file named “release” is a build mode, not proof of publisher signing. Review any security warning before choosing to install.
@@ -35,6 +36,22 @@ The installer requires Windows 10 build 17763 or newer and x64 execution support
 The setup EXE installs the supporting DLLs, model, data and licenses together. Keep those files in the installation folder. For a portable package, extract the whole bundle into a writable folder and run `chesspilot.exe` there; do not copy out just that EXE.
 
 **Update:** close ChessPilot and run the newer installer into the same folder. Existing engine, settings and cache are preserved. **Uninstall:** use Windows Installed apps or the Start menu uninstaller. Installer-owned files are removed; user-created engine/settings/cache files and existing logs are preserved.
+
+## macOS (experimental)
+
+The macOS app is **experimental**. It is built and tested automatically on GitHub's Mac machines, but real games on a real Mac have not been confirmed yet. Please [report](https://github.com/OTAKUWeBer/ChessPilot/issues) what works and what doesn't.
+
+It is one universal app for Apple Silicon and Intel Macs on macOS 11 Big Sur or newer.
+
+1. Unzip the download and drag `ChessPilot.app` to Applications.
+2. Open it. The app is not signed with an Apple Developer ID, so macOS blocks the first launch. Open **System Settings > Privacy & Security**, scroll down and click **Open Anyway** next to the ChessPilot message, then confirm. (On older macOS versions, right-click the app and choose **Open**.)
+3. Keep the first launch online. ChessPilot downloads the official universal Stockfish into `~/Library/Application Support/ChessPilot/engine` and checks it.
+4. Give it two permissions when asked, in **System Settings > Privacy & Security**:
+   - **Screen Recording** (called **Screen & System Audio Recording** on newer macOS), so it can read the board. Quit and reopen ChessPilot after allowing it.
+   - **Accessibility**, so it can move the mouse and play the move.
+5. Open a visible 2D board on your main display, choose your color and start Play or Auto on your turn. See [first game](#first-game).
+
+Limits of the experimental build: only the main display is read; the pointer does not return to the Play button after a move; and every new build may need the two permissions granted again because the app is ad-hoc signed. Settings live in `~/Library/Application Support/ChessPilot` and logs in `~/Library/Logs/ChessPilot`.
 
 ## Linux x64
 

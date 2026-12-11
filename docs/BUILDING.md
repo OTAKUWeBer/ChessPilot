@@ -213,6 +213,24 @@ bash tool/test_linux_formats.sh app/build/linux/installer/*.AppImage app/build/l
 
 The real-package checks need `desktop-file-validate` and Xvfb (`xvfb` on Ubuntu, `xorg-server-xvfb` on Arch). CI runs it automatically against temporary installation paths.
 
+## macOS (experimental)
+
+Build on a Mac with Xcode, CMake, Flutter (version in `app/.fvmrc`) and rustup:
+
+```bash
+rustup target add aarch64-apple-darwin x86_64-apple-darwin
+cd app && flutter pub get && cd ..
+bash tool/build_macos.sh
+```
+
+The script downloads the pinned universal ONNX Runtime, builds the Rust runtime for both Mac architectures and joins them with `lipo`, builds the Flutter app, copies the libraries into `ChessPilot.app/Contents/Frameworks` and the model into `Contents/Resources`, ad-hoc signs the app and writes `app/build/macos/ChessPilot-VERSION-macos-universal-experimental.zip`. CI runs the same script in the `Desktop (macOS, experimental)` job.
+
+To check capture and pointer control on a real Mac (grant Screen Recording and Accessibility to your terminal first):
+
+```bash
+CHESSPILOT_MACOS_LIVE_TEST=1 cargo test --manifest-path native/Cargo.toml --release --test macos_live -- --ignored --nocapture --test-threads 1
+```
+
 ## Android ARM64 APK, built on Windows
 
 ### Prerequisites
