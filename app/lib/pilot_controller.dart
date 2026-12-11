@@ -13,6 +13,11 @@ class PilotController extends ChangeNotifier {
   bool get isAndroid => android != null;
   Map<String, dynamic>? platformState;
   Map<String, dynamic> _resources = {};
+
+  /// Extra paths sent with every initialize command, for tests that run outside the
+  /// packaged app (for example ONNX Runtime's `runtime_path`).
+  @visibleForTesting
+  void addResources(Map<String, dynamic> values) => _resources.addAll(values);
   bool _connecting = false;
   bool _refreshingPlatform = false;
   bool _captureAttempted = false;
