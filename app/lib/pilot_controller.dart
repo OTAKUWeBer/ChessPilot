@@ -29,7 +29,10 @@ class PilotController extends ChangeNotifier {
   double? humanProgress;
   String? humanError;
   bool _downloadingHuman = false;
-  bool _humanRequested = false;
+  // initialize_human was sent and has not finished yet.
+  bool _humanPending = false;
+  // A fresh download is waiting for initialize_human to verify and install it.
+  bool _humanDownloaded = false;
 
   void initialize({bool initializeEngine = true, NativeClient? client}) {
     if (_disposed || _session != null || _connecting || _closing != null) {
@@ -126,35 +129,58 @@ class PilotController extends ChangeNotifier {
 
   void configure(Map<String, dynamic> values) => command('configure', values);
 
-  /// Retry Maia setup after a failed download or check.
+  /// Retry Maia setup after a failed download, check or stopped setup.
   void retryHuman() {
     humanError = null;
-    _humanRequested = false;
+    _humanPending = false;
+    _humanDownloaded = false;
     _syncHuman();
     notifyListeners();
   }
 
   /// When Maia is selected: load it, or download it once and then load it.
+  /// Runs after every state update, and only starts work while nothing else runs.
   void _syncHuman() {
     final current = state;
     if (current == null || _disposed) return;
-    if (current['engine'] != 'maia') {
-      _humanRequested = false;
-      return;
-    }
     final human = current['human'] as Map? ?? const {};
-    if (human['ready'] == true ||
-        current['busy'] == true ||
-        _downloadingHuman ||
-        humanError != null) {
+    if (human['ready'] == true) {
+      _humanPending = false;
+      _humanDownloaded = false;
       return;
     }
-    if (human['missing'] == true) {
-      unawaited(_downloadHuman(human));
-    } else if (!_humanRequested) {
-      _humanRequested = true;
-      command('initialize_human');
+    if (current['engine'] != 'maia') {
+      _humanPending = false;
+      return;
     }
+    if (current['busy'] == true || _downloadingHuman || humanError != null) {
+      return;
+    }
+    final missing = human['missing'] == true;
+    if (_humanPending) {
+      // The setup that was sent has finished without loading Maia.
+      _humanPending = false;
+      final failure = current['error'];
+      if (failure != null) {
+        humanError = 'Maia could not start: $failure';
+        return;
+      }
+      if (!missing) {
+        humanError = 'Maia setup was stopped.';
+        return;
+      }
+      if (_humanDownloaded) {
+        _humanDownloaded = false;
+        humanError = 'The Maia download did not pass its check.';
+        return;
+      }
+    }
+    if (missing && !_humanDownloaded) {
+      unawaited(_downloadHuman(human));
+      return;
+    }
+    _humanPending = true;
+    command('initialize_human');
   }
 
   Future<void> _downloadHuman(Map human) async {
@@ -180,6 +206,9 @@ class PilotController extends ChangeNotifier {
         throw HttpException('server answered ${response.statusCode}');
       }
       final sink = part.openWrite();
+      // close() below still reports a write failure; this only stops it surfacing
+      // early as an uncaught error.
+      unawaited(sink.done.catchError((Object _) {}));
       var received = 0;
       var shown = 0.0;
       try {
@@ -213,12 +242,10 @@ class PilotController extends ChangeNotifier {
       humanProgress = null;
     }
     if (_disposed) return;
-    if (ok) {
-      _humanRequested = true;
-      command('initialize_human');
-    } else {
-      notifyListeners();
-    }
+    // Install through the normal path, which waits until no other operation runs.
+    _humanDownloaded = ok;
+    _syncHuman();
+    notifyListeners();
   }
 
   Future<Map<String, dynamic>> diagnostics() async {

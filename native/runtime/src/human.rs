@@ -30,6 +30,20 @@ pub fn ply(fen: &str) -> u32 {
     2 * (full - 1) + u32::from(black)
 }
 
+/// True only for positions that really look like the first ten plies. A captured board
+/// has no move history (its FEN says move 1), so a full-move count alone would treat
+/// a captured middlegame as an opening; also require nearly all pieces on the board.
+pub fn in_opening(fen: &str) -> bool {
+    let pieces = fen
+        .split_whitespace()
+        .next()
+        .unwrap_or("")
+        .chars()
+        .filter(char::is_ascii_alphabetic)
+        .count();
+    ply(fen) < OPENING_PLIES && pieces >= 30
+}
+
 /// One number per score from the mover's view; mates rank above any material.
 pub fn value(score: Option<Score>) -> i32 {
     match score {
@@ -136,7 +150,7 @@ impl Analyzer for HumanPlayer<'_> {
             depth: best.depth,
             stopped: false,
         };
-        if ply(fen) < OPENING_PLIES {
+        if in_opening(fen) {
             let mut pool = Vec::new();
             let favourites = (0..odds.len().min(OPENING_CANDIDATES)).chain(
                 odds.iter()

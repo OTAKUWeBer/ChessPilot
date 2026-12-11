@@ -65,7 +65,7 @@ The macOS app is new and not yet confirmed on a real Mac; see [macOS install not
 ## Features
 
 - **Local analysis:** persistent ONNX detection and Stockfish, with in-memory captures.
-- **Two engines:** Stockfish for the best move, or Maia for human-like moves at a rating from under 1100 to 2000+. Maia skips moves that lose a piece, and plays sound openings.
+- **Two engines:** Stockfish for the best move, or Maia for human-like moves at a rating from under 1100 to 2000+. A quick Stockfish check rejects most big blunders, and openings stay sound.
 - **Small-board recovery:** a bounded refined search retries unreadable board crops before reporting an error.
 - **Manual and Auto play:** Click or Drag, verified moves, legal opponent-reply tracking and waits you can cancel.
 - **Castling and promotions:** confirmed king/rook moves update castling controls for both colors; returning home does not restore lost rights.
@@ -149,7 +149,7 @@ Existing settings are kept. Lower depth means less search work, trading strength
 
 **Maia (human-like play).** Choose **Maia** above the slider, then pick a rating. The first time, ChessPilot downloads the Maia model once (42 MB) and checks its fingerprint; after that it works offline. It is the [Maia-2](https://github.com/CSSLab/maia2) rapid model, converted to ONNX. How it plays:
 - It picks moves by how likely a player at that rating is to play them, so games vary.
-- Stockfish quietly vetoes any move that loses a piece or walks into mate.
+- A quick, shallow Stockfish check rejects moves that lose a lot of evaluation (300 centipawns or more, roughly a piece) and leave the position worse than +3. It catches most blunders but is not a guarantee.
 - For the first ten half-moves, which Maia-2 was not trained on, it chooses among Maia's likely moves that Stockfish rates as sound.
 
 <details>

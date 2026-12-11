@@ -523,6 +523,11 @@ void main() {
     await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
     await tester.pump();
     expect(controller.state!['rating'], 1600);
+    // The fake never runs the setup it was sent, so the next idle state shows it
+    // as stopped with a retry instead of waiting forever.
+    expect(controller.humanError, 'Maia setup was stopped.');
+    controller.retryHuman();
+    expect(controller.humanSetups, 2);
     controller.state!['human'] = {
       ...(controller.state!['human'] as Map),
       'ready': true,
@@ -534,7 +539,7 @@ void main() {
     await tester.pump();
     expect(controller.state!['engine'], 'stockfish');
     expect(find.text('Stockfish Depth:'), findsOneWidget);
-    expect(controller.humanSetups, 1);
+    expect(controller.humanSetups, 2);
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox());
   });
