@@ -11,6 +11,10 @@ void main() {
     () async {
       final controller = PilotController()..initialize(initializeEngine: false);
       addTearDown(controller.close);
+      // The packaged app finds ONNX Runtime beside its executable; flutter_tester
+      // does not, so CI passes the packaged copy.
+      final runtime = Platform.environment['CHESSPILOT_ORT'];
+      if (runtime != null) controller.addResources({'runtime_path': runtime});
       controller.configure({'engine': 'maia', 'rating': 1300});
       final progress = <double>[];
       controller.addListener(() {
@@ -18,23 +22,12 @@ void main() {
       });
       Future<Map> waitForReady() async {
         final deadline = DateTime.now().add(const Duration(minutes: 5));
-        var retried = false;
         while (DateTime.now().isBefore(deadline)) {
           await Future<void>.delayed(const Duration(milliseconds: 200));
           controller.command('status');
           final human = controller.state!['human'] as Map;
           if (human['ready'] == true) return human;
           if (controller.humanError != null) fail(controller.humanError!);
-          // The app finds ONNX Runtime beside its executable or reuses the one board
-          // detection loaded; flutter_tester has neither, so pass the packaged one.
-          if (!retried &&
-              controller.state!['busy'] != true &&
-              '${controller.state!['error']}'.contains('ONNX Runtime')) {
-            retried = true;
-            controller.command('initialize_human', {
-              'runtime_path': Platform.environment['CHESSPILOT_ORT'],
-            });
-          }
         }
         fail('Maia was not ready in time: ${controller.state!['status']}');
       }
