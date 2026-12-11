@@ -646,9 +646,16 @@ impl Session {
                 }
                 return Ok(());
             }
-            let (_, runtime) =
-                resources::vision_paths(model_path.as_deref(), runtime_path.as_deref())
-                    .map_err(|e| e.to_string())?;
+            // Maia needs only ONNX Runtime, not the board-detection model; reuse the one
+            // board detection already loaded.
+            let runtime = match runtime_path
+                .map(PathBuf::from)
+                .or_else(crate::vision::onnx_runtime_in_use)
+            {
+                Some(path) => path,
+                None => resources::onnx_runtime_path(None)
+                    .map_err(|e| format!("ONNX Runtime for Maia: {e}"))?,
+            };
             let model = crate::maia::MaiaModel::load(&path, &runtime)?;
             let mut state = lock(&session.state);
             if session.generation.load(Ordering::Acquire) != id {
