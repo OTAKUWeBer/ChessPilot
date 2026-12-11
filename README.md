@@ -1,108 +1,183 @@
 <p align="center">
-  <img src="assets/logo.png" alt="ChessPilot offline chess assistant logo" width="150" />
+  <img src="assets/logo.png" alt="ChessPilot logo" width="120" />
 </p>
 
-# ChessPilot — Offline Chess Assistant
+<h1 align="center">ChessPilot</h1>
 
-**Chessboard detection, Stockfish analysis and move automation for Windows, Linux and Android.**
+<p align="center">
+  <b>Your chess app shows the move. ChessPilot plays it.</b><br />
+  An offline chess assistant that reads the board on your screen, asks Stockfish, and plays the move for you.
+</p>
 
 <p align="center">
   <a href="https://github.com/OTAKUWeBer/ChessPilot/releases/latest"><img src="https://img.shields.io/github/v/release/OTAKUWeBer/ChessPilot?style=for-the-badge&amp;color=0E80C0" alt="Latest stable release" /></a>
-  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-F48041?style=for-the-badge" alt="MIT license" /></a>
   <a href="https://github.com/OTAKUWeBer/ChessPilot/releases"><img src="https://img.shields.io/github/downloads/OTAKUWeBer/ChessPilot/total?label=downloads&amp;style=for-the-badge&amp;color=CAF979" alt="Download count across all published releases" /></a>
-  <a href="https://github.com/OTAKUWeBer/ChessPilot/issues"><img src="https://img.shields.io/github/issues/OTAKUWeBer/ChessPilot?style=for-the-badge&amp;color=CE5842" alt="Open GitHub issues" /></a>
-</p>
-
-<p align="center">
   <a href="https://github.com/OTAKUWeBer/ChessPilot/actions/workflows/native.yml?query=branch%3Amain"><img src="https://img.shields.io/github/actions/workflow/status/OTAKUWeBer/ChessPilot/native.yml?branch=main&amp;label=build%20%26%20tests&amp;style=for-the-badge" alt="Main branch builds, analysis and tests" /></a>
-  <a href="https://www.codefactor.io/repository/github/otakuweber/chesspilot/overview/main"><img src="https://www.codefactor.io/repository/github/otakuweber/chesspilot/badge/main?style=for-the-badge" alt="CodeFactor quality grade for main" /></a>
-  <a href="native/"><img src="https://img.shields.io/badge/core-Rust-CE422B?style=for-the-badge&amp;logo=rust&amp;logoColor=white" alt="Rust core" /></a>
-  <a href="app/lib/"><img src="https://img.shields.io/badge/UI-Flutter-02569B?style=for-the-badge&amp;logo=flutter&amp;logoColor=white" alt="Flutter interface" /></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-F48041?style=for-the-badge" alt="MIT license" /></a>
 </p>
 
 <p align="center">
   <a href="docs/INSTALLING.md#windows-x64"><img src="https://img.shields.io/badge/Windows-0078D6?style=for-the-badge" alt="Windows installation" /></a>
   <a href="docs/INSTALLING.md#linux-x64"><img src="https://img.shields.io/badge/Linux-FCC624?style=for-the-badge&amp;logo=linux&amp;logoColor=black" alt="Linux installation" /></a>
   <a href="docs/INSTALLING.md#android"><img src="https://img.shields.io/badge/Android-3DDC84?style=for-the-badge&amp;logo=android&amp;logoColor=black" alt="Android installation" /></a>
+  <a href="native/"><img src="https://img.shields.io/badge/core-Rust-CE422B?style=for-the-badge&amp;logo=rust&amp;logoColor=white" alt="Rust core" /></a>
+  <a href="app/lib/"><img src="https://img.shields.io/badge/UI-Flutter-02569B?style=for-the-badge&amp;logo=flutter&amp;logoColor=white" alt="Flutter interface" /></a>
 </p>
 
-ChessPilot reads a visible 2D board, evaluates the position locally, and optionally plays the best move. Capture, detection and analysis run on your device after initial setup. The interface uses Flutter; Rust owns the detector, engine and automation pipeline.
+<p align="center">
+  <a href="https://github.com/OTAKUWeBer/ChessPilot/releases/latest"><b>Download</b></a>
+  &nbsp;·&nbsp;
+  <a href="docs/INSTALLING.md"><b>Install guide</b></a>
+  &nbsp;·&nbsp;
+  <a href="#demo"><b>Watch the demo</b></a>
+  &nbsp;·&nbsp;
+  <a href="docs/BUILDING.md"><b>Build from source</b></a>
+</p>
 
-Source: [Rust core and runtime](native/) · [Flutter interface](app/lib/) · [Android platform services](app/android/app/src/main/kotlin/io/github/otakuweber/chesspilot/).
+<p align="center">
+  <img src="assets/readme/chesspilot-loop.gif" width="100%" alt="ChessPilot reads the board, asks Stockfish, plays the move and checks it landed. In Auto mode it waits for each reply and answers until checkmate. Runs on Windows, Linux and Android." />
+</p>
 
----
+## How it works
 
-## ✨ What's new in 3.1
+| | Step | What happens |
+| :-: | --- | --- |
+| 1 | **Capture** | Takes a screenshot of the screen, kept in memory. Normal play never saves it to disk. |
+| 2 | **Detect** | An ONNX vision model finds the board and every piece, with a refined retry for small boards. |
+| 3 | **Think** | Stockfish runs on your own CPU and picks the best move at the depth you choose. |
+| 4 | **Play + verify** | Clicks or drags the piece (taps on Android), then captures again to check the move landed. |
 
-- **More Android devices:** ARMv7, ARM64, x86-64 and universal APKs, each with matching native libraries and Stockfish engines, including 32-bit ARM support.
-- **Clearer phone setup:** touch-control disclosure, restricted-settings recovery instructions and Help/Exit that stay visible while scrolling.
-- **Installation guidance:** separate steps for Play Protect blocks and Accessibility restrictions, including the missing App info menu case. Google approval is not implied.
-- **Desktop packages:** rebuilt Windows setup/portable and Linux portable/AppImage/DEB/installer packages retain the Rust capture, detection, engine and mouse pipeline. See the [3.1.0 release notes](docs/releases/3.1.0.md) for download choices, upgrades and limitations.
+Turn on **Auto** and it repeats this every time your opponent replies: it waits, checks the reply is legal, answers, and keeps going until the game ends. If anything looks uncertain, it stops instead of guessing.
 
-## 🎬 Demo
+## Supported platforms
 
-[![Watch ChessPilot: first move, Auto endgame and confirmed checkmate](assets/demo-preview.png)](assets/chesspilot-demo.mp4)
+| | Windows | Linux | Android |
+| --- | --- | --- | --- |
+| **Packages** | Setup EXE or portable bundle | Portable executable, AppImage, DEB or `.run` installer | ARMv7, ARM64, x86-64 or universal APK |
+| **Requires** | x64 | x64 with X11, or a wlroots Wayland compositor with `grim` | Android 7.0+ (API 24) |
+| **Reads the board with** | Native screen capture | X11/XTEST or `grim` | Whole-display sharing |
+| **Plays moves with** | Mouse click or drag | Mouse click or drag | Touch-control service |
+| **Interface** | Window beside your board | Window beside your board | Movable floating overlay |
+| **Offline after setup** | Yes | Yes | Yes |
 
-[Watch the full-quality video — 42 seconds, 1080p MP4](assets/chesspilot-demo.mp4). Real Windows computer-bot recordings show setup, an opening move, then the end of another game through confirmed checkmate. The middle is omitted and playback speed changes are labeled.
+Not supported yet: macOS, iOS, and GNOME/KDE Wayland (portal) automation. See [platform evidence](docs/TESTING.md) for what has been tested and what is still open.
 
-## ⚡ Features
+## Features
 
 - **Local analysis:** persistent ONNX detection and Stockfish, with in-memory captures.
-- **Small-board recovery:** bounded refined search retries unreadable board crops before reporting an error.
-- **Manual and Auto play:** Click or Drag, verified moves, legal opponent-reply tracking and cancellable waits.
+- **Small-board recovery:** a bounded refined search retries unreadable board crops before reporting an error.
+- **Manual and Auto play:** Click or Drag, verified moves, legal opponent-reply tracking and waits you can cancel.
 - **Castling and promotions:** confirmed king/rook moves update castling controls for both colors; returning home does not restore lost rights.
 - **Clear game results:** checkmate/stalemate panels, New game, and readable move errors with technical details available separately.
 - **Desktop engine setup:** compact progress display, CPU-compatible official Stockfish downloads, integrity checks and reuse on later launches.
 - **Phone overlay:** movable app-logo bubble, compact Play/Auto/Stop/Exit controls, touch targets and a separate settings dashboard.
 - **Diagnostics:** bounded rotating logs, desktop log-folder access and Android log sharing.
 
-The same bundled [detection model](assets/models/chess_detection.onnx.sha256) is used on every platform. Stockfish runs on the CPU. GPU acceleration is not enabled.
+The same bundled [detection model](assets/models/chess_detection.onnx.sha256) is used on every platform. Stockfish runs on the CPU; GPU acceleration is not enabled.
 
-## 📦 Install ChessPilot
+## What's new in 3.1
 
-Follow the [installation and first-launch guide](docs/INSTALLING.md). It covers downloading the correct package, extracting GitHub artifacts, Windows setup/portable use, Linux sessions, Android permissions, and updating/uninstalling.
+- **More Android devices:** ARMv7, ARM64, x86-64 and universal APKs, each with matching native libraries and Stockfish engines, including 32-bit ARM support.
+- **Clearer phone setup:** touch-control disclosure, restricted-settings recovery instructions and Help/Exit that stay visible while scrolling.
+- **Installation guidance:** separate steps for Play Protect blocks and Accessibility restrictions, including the missing App info menu case. Google approval is not implied.
+- **Desktop packages:** rebuilt Windows setup/portable and Linux portable/AppImage/DEB/installer packages keep the Rust capture, detection, engine and mouse pipeline.
 
-Download the app packages from [GitHub Releases](https://github.com/OTAKUWeBer/ChessPilot/releases). Development desktop packages remain available from [successful Rust + Flutter builds](https://github.com/OTAKUWeBer/ChessPilot/actions/workflows/native.yml?query=branch%3Amain). The download badge totals published release assets across all versions, including earlier releases; it does not count CI artifact downloads.
+See the [3.1.0 release notes](docs/releases/3.1.0.md) for download choices, upgrades and limitations.
 
-| Platform | Package | Supported automation |
-| --- | --- | --- |
-| Windows x64 | Setup EXE or portable bundle | Native capture and Click/Drag |
-| Linux x64 | Portable executable, AppImage, DEB or `.run` installer | X11/XTEST or supported wlroots Wayland with `grim` |
-| Android API 24+ | ARMv7 / ARM64 / x86-64 / universal APK | Whole-display sharing and enabled touch service |
+## Demo
 
-The model ships with every platform. Desktop checks/downloads a CPU-compatible official Stockfish engine only when missing; Linux portable executables, AppImages and DEBs keep it in persistent user data, while the `.run` installation and desktop bundles keep it beside the app. Android packages its compatible engines/network. Gameplay works offline after setup.
+[![Watch ChessPilot: first move, Auto endgame and confirmed checkmate](assets/demo-preview.png)](assets/chesspilot-demo.mp4)
 
-Linux packages include Flutter, Rust, ONNX Runtime, the model and GTK dependencies. Choose AppImage or the extensionless portable executable for direct launching, DEB for a Debian/Ubuntu system installation, or `.run` for a per-user installation. The intermediate `bundle/chesspilot` executable still requires its whole bundle. See [installation](docs/INSTALLING.md) and [3.1.0 release notes](docs/releases/3.1.0.md).
+[Watch the full-quality video (42 seconds, 1080p MP4)](assets/chesspilot-demo.mp4). Real Windows recordings against a computer bot show setup, an opening move, then the end of another game through confirmed checkmate. The middle is omitted and playback speed changes are labeled.
 
-Windows installers are currently unsigned and Android release-mode builds currently use the developer's local debug key. GNOME/KDE Wayland portal automation, macOS and iOS are not implemented. See [platform evidence](docs/TESTING.md) for tested cases and remaining coverage.
+## Install
 
-## ▶️ Start playing
+1. Download your package from [**GitHub Releases**](https://github.com/OTAKUWeBer/ChessPilot/releases/latest).
+2. Follow the [installation and first-launch guide](docs/INSTALLING.md). It covers choosing the right package, Windows setup/portable use, Linux sessions, Android permissions, and updating/uninstalling.
+
+> [!TIP]
+> **Android install blocked or touch control greyed out?** Follow the [Play Protect and touch-control steps](docs/INSTALLING.md#android-installation-and-restricted-settings). Menu names vary by phone; opening App info from the main Settings app list can show a menu that shortcuts hide.
+
+<details>
+<summary><b>Which package should I pick, and what's inside?</b></summary>
+<br />
+
+The model ships with every platform. Desktop checks for a CPU-compatible official Stockfish engine and downloads it only when missing; Linux portable executables, AppImages and DEBs keep it in persistent user data, while the `.run` installation and desktop bundles keep it beside the app. Android packages its compatible engines/network. Gameplay works offline after setup.
+
+Linux packages include Flutter, Rust, ONNX Runtime, the model and GTK dependencies. Choose AppImage or the extensionless portable executable to launch directly, DEB for a Debian/Ubuntu system installation, or `.run` for a per-user installation. The intermediate `bundle/chesspilot` executable still needs its whole bundle.
+
+Development desktop packages are also available from [successful Rust + Flutter builds](https://github.com/OTAKUWeBer/ChessPilot/actions/workflows/native.yml?query=branch%3Amain). The download badge totals published release assets across all versions; it does not count CI artifact downloads.
+
+Windows installers are currently unsigned, and Android release builds currently use the developer's local debug key.
+
+</details>
+
+## Start playing
 
 1. Launch the Linux one-file app, install the app package, or keep the entire portable desktop bundle together.
-2. Complete engine setup. On Android, enable touch control and consent to sharing the entire display; notification controls provide Stop and Exit.
-3. Open an unobstructed 2D chessboard and move the app/overlay away from it.
-4. Choose your color, applicable castling rights and Click/Drag mode. Start **Play Next Move** or **Auto on your turn**.
-5. Use **Stop** to pause. Android **Exit** also closes the engine and ends capture. Choose **New game** after a finished game.
+2. Finish engine setup. On Android, enable touch control and agree to share the entire display; notification controls give you Stop and Exit.
+3. Open an unobstructed 2D chessboard and move the app or overlay away from it.
+4. Choose your color, any castling rights that apply, and Click/Drag mode. Press **Play Next Move**, or **Auto** on your turn.
+5. Press **Stop** to pause. Android **Exit** also closes the engine and ends capture. Choose **New game** after a finished game.
 
-A screenshot cannot reveal earlier castling/en-passant history. Start on your turn with appropriate rights; after a verified baseline, legal transitions preserve the position metadata. Uncertain input is never blindly repeated.
+A screenshot cannot show earlier castling or en-passant history, so start on your turn with the right castling rights. After the first verified position, legal moves keep that information up to date. Uncertain input is never blindly repeated.
 
-**Android installation blocked or touch control greyed out?** Follow the separate [Play Protect installation and touch-control steps](docs/INSTALLING.md#android-installation-and-restricted-settings). Phone menu names vary; opening App info through the main Settings app list can expose a menu hidden by shortcuts.
+> [!NOTE]
+> ChessPilot is made for practice, analysis and games against bots. Follow the rules of any site you play on.
 
-Desktop shortcuts: **W/B** color, **P** Play, **A** Auto, **K/Q** castling rights, **←/→** depth, **Esc** Stop/change color. Before color selection, **D/C** changes move mode and **↑/↓** adjusts screenshot delay. Phone controls do not show desktop shortcuts.
+### Desktop shortcuts
 
-## ⚙️ Engine settings and display sizes
+| Key | Action | Key | Action |
+| :-: | --- | :-: | --- |
+| <kbd>W</kbd> / <kbd>B</kbd> | Play as White / Black | <kbd>K</kbd> / <kbd>Q</kbd> | Kingside / queenside castling |
+| <kbd>P</kbd> | Play next move | <kbd>←</kbd> / <kbd>→</kbd> | Engine depth |
+| <kbd>A</kbd> | Auto | <kbd>Esc</kbd> | Stop / change color |
+| <kbd>D</kbd> / <kbd>C</kbd> | Drag / Click mode (before choosing a color) | <kbd>↑</kbd> / <kbd>↓</kbd> | Screenshot delay (before choosing a color) |
 
-Desktop starts new configurations with **256 MB Hash / 2 threads**; Android uses **128 MB / 2 threads**. Existing settings are preserved. Analysis depth defaults to **15 on desktop** and **10 on Android**, with selectable ranges of 10–30 and 8–30 respectively. Lower depth reduces search work and trades strength for speed.
+Phone controls do not show desktop shortcuts.
 
-Hash and Threads cover normal tuning. Optional strength/tablebase settings and compatibility restrictions are explained in [engine configuration](docs/ENGINE_CONFIG.md). More threads or memory do not guarantee lower total move latency.
+## Engine settings and display sizes
 
-The desktop baseline is **380×520 logical pixels**, with a **360×480 baseline minimum**. Initial sizing/minimums fit the usable monitor area; high-resolution growth is gradual. Size calculations cover 720p–8K at 100%–300% scaling. Widget checks include 320×568, 380×520 and enlarged text. These are checks of sizing/layout logic, not certification of every monitor.
+| | Desktop | Android |
+| --- | --- | --- |
+| Hash / threads (new configurations) | 256 MB / 2 | 128 MB / 2 |
+| Default depth | 15 | 10 |
+| Depth range | 10–30 | 8–30 |
 
-Android uses density-independent sizes: a **48 dp** movable bubble and **216 dp** expanded panel, positioned within system-bar/cutout bounds. Unusual screens, foldables and additional phones still need physical testing.
+Existing settings are kept. Lower depth means less search work, trading strength for speed. More threads or memory do not guarantee lower total move latency. Optional strength and tablebase settings, and compatibility limits, are explained in [engine configuration](docs/ENGINE_CONFIG.md).
 
-## 🛠️ Build and maintain
+<details>
+<summary><b>Window and overlay sizes</b></summary>
+<br />
 
-Use [BUILDING.md](docs/BUILDING.md) for pinned SDKs, all platform prerequisites, copyable build commands and output paths. Installing a downloaded app does not require the build tools.
+The desktop baseline is **380×520 logical pixels**, with a **360×480 minimum**. Initial sizing and minimums fit the usable monitor area, and growth on high-resolution screens is gradual. Size calculations cover 720p–8K at 100%–300% scaling. Widget checks include 320×568, 380×520 and enlarged text. These check the sizing and layout logic; they do not certify every monitor.
+
+Android uses density-independent sizes: a **48 dp** movable bubble and a **216 dp** expanded panel, kept inside system-bar and cutout bounds. Unusual screens, foldables and more phones still need physical testing.
+
+</details>
+
+## Troubleshooting
+
+- **Board not detected:** keep it visible, 2D and clear of overlays. Refinement runs automatically; a board too small to read still fails safely.
+- **Android install or touch control blocked:** see the [Play Protect and restricted-settings guide](docs/INSTALLING.md#android-installation-and-restricted-settings). Other APK architectures do not remove these platform restrictions.
+- **Capture unavailable:** check the platform capability/permission explanation. On Android, unlock and restart whole-display sharing after capture is lost.
+- **Engine setup fails:** use a writable app folder and a working connection, or put a compatible offline Stockfish executable beside the desktop app.
+- **Play disabled:** choose a color, finish setup, stop Auto, or choose New game after the game ends.
+- **Need details:** open Help/Shortcuts → Diagnostics / logs. Android can share logs through its share menu.
+
+<details>
+<summary><b>Where are the logs?</b></summary>
+<br />
+
+Logs are named `chesspilot-native.log`. Windows normally uses `%LOCALAPPDATA%/ChessPilot/logs`; Linux uses XDG state/data directories; Android keeps logs private until you share them. Logs rotate, and normal gameplay does not save screenshots or model tensors.
+
+When reporting a problem, include your build, OS/device/display server, board/browser, mode/depth and the relevant diagnostics.
+
+</details>
+
+## Build and contribute
+
+Use [BUILDING.md](docs/BUILDING.md) for pinned SDKs, prerequisites for every platform, copyable build commands and output paths. Installing a downloaded app does not need the build tools. The interface is Flutter; Rust owns the detector, engine and automation pipeline.
 
 | Guide | Contents |
 | --- | --- |
@@ -112,28 +187,27 @@ Use [BUILDING.md](docs/BUILDING.md) for pinned SDKs, all platform prerequisites,
 | [Architecture](docs/ENGINEERING.md) | Runtime pipeline and platform boundaries |
 | [Testing](docs/TESTING.md) | Checks, recorded physical evidence and remaining cases |
 | [Releases](docs/RELEASING.md) | One-command version updates and distribution checks |
+| [Contributing](CONTRIBUTING.md) | How to propose changes |
 
-## 🔧 Troubleshooting and logs
+Source: [Rust core and runtime](native/) · [Flutter interface](app/lib/) · [Android platform services](app/android/app/src/main/kotlin/io/github/otakuweber/chesspilot/)
 
-- **Board not detected:** keep it visible, 2D and clear of overlays. Refinement runs automatically; an unreadably small board still fails safely.
-- **Android install/touch control blocked:** see [Play Protect and restricted-settings guidance](docs/INSTALLING.md#android-installation-and-restricted-settings). Additional APK architectures do not remove these platform restrictions.
-- **Capture unavailable:** check the platform capability/permission explanation. On Android, unlock and restart whole-display sharing after capture loss.
-- **Engine setup fails:** use a writable app folder and a working connection, or provide a compatible offline Stockfish executable beside the desktop app.
-- **Play disabled:** choose a color, finish setup, stop Auto, or choose New game after game over.
-- **Need details:** open Help/Shortcuts → Diagnostics / logs. Android can share logs through its chooser.
+<details>
+<summary><b>Verification and release status</b></summary>
+<br />
 
-Logs are named `chesspilot-native.log`. Windows normally uses `%LOCALAPPDATA%/ChessPilot/logs`; Linux uses XDG state/data directories; Android keeps logs private until shared. Logs rotate, and normal gameplay does not save screenshots/model tensors. Include your build, OS/device/display server, board/browser, mode/depth and relevant diagnostics when reporting a problem.
+<a href="https://www.codefactor.io/repository/github/otakuweber/chesspilot/overview/main"><img src="https://www.codefactor.io/repository/github/otakuweber/chesspilot/badge/main?style=for-the-badge" alt="CodeFactor quality grade for main" /></a>
+<a href="https://github.com/OTAKUWeBer/ChessPilot/issues"><img src="https://img.shields.io/github/issues/OTAKUWeBer/ChessPilot?style=for-the-badge&amp;color=CE5842" alt="Open GitHub issues" /></a>
 
-## Verification and release status
+Checks cover domain rules, reference fixtures, engine failure/recovery/shutdown, actual inference, controller transitions, native buffer ownership, configuration, diagnostics, installers and platform adapters. Integration checks that need an engine, display or network are explicit opt-ins.
 
-Checks cover domain rules, reference fixtures, engine failure/recovery/shutdown, actual inference, controller transitions, native buffer ownership, configuration, diagnostics, installers and platform adapters. Integration checks needing an engine, display or network are explicit opt-ins.
+The build-and-tests badge covers Rust formatting, Clippy, native tests, Flutter analysis/tests, desktop builds and model inference checks on Windows/Linux. CodeFactor shows its separate static-analysis grade for `main`; a dash means no grade is available yet. Neither badge represents test coverage or certification of every device.
 
-The build-and-tests badge covers Rust formatting, Clippy, native tests, Flutter analysis/tests, desktop builds and model inference checks on Windows/Linux. CodeFactor shows its separate static-analysis grade for `main`; a dash means a grade is not available yet. Neither badge represents test coverage or certification of every device.
+Remaining release gates include production signing, clean-install/distribution review, longer memory/performance/security testing, more monitor/phone coverage, physical phone castling/promotions/rotation/revocation cases, and non-wlroots portal support. A successful build does not cover every device or runtime case. See [Android evidence](docs/TESTING.md#android-physical-device-evidence), [Linux checks](docs/TESTING.md#linux-capture-and-gameplay) and [desktop packaging](docs/BUILDING.md).
 
-Remaining release gates include production signing, clean-install/distribution review, longer memory/performance/security testing, additional monitor/phone coverage, physical phone castling/promotions/rotation/revocation cases and non-wlroots portal support. A successful build does not establish every device/runtime case. See [Android evidence](docs/TESTING.md#android-physical-device-evidence), [Linux checks](docs/TESTING.md#linux-capture-and-gameplay) and [desktop packaging](docs/BUILDING.md).
+</details>
 
 ## License and acknowledgments
 
-ChessPilot source is [MIT licensed](LICENSE). Stockfish is GPL-3.0-or-later; its license/source information accompanies packaged/downloaded engines. ONNX Runtime and Pillow-derived preprocessing retain their license notices. Review dependency/model redistribution requirements before publishing binaries.
+ChessPilot source is [MIT licensed](LICENSE). Stockfish is GPL-3.0-or-later; its license/source information comes with packaged/downloaded engines. ONNX Runtime and Pillow-derived preprocessing keep their license notices. Review dependency and model redistribution requirements before publishing binaries.
 
-Thanks to [Zai-Kun's 2D chess detector](https://github.com/Zai-Kun/2d-chess-pieces-detection), [Stockfish](https://stockfishchess.org/), Flutter, Rust, ONNX Runtime and the project's contributors/testers.
+Thanks to [Zai-Kun's 2D chess detector](https://github.com/Zai-Kun/2d-chess-pieces-detection), [Stockfish](https://stockfishchess.org/), Flutter, Rust, ONNX Runtime and the project's contributors and testers.
