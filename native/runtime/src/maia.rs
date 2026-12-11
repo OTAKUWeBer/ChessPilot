@@ -330,10 +330,17 @@ pub const LICENSE: &str = include_str!("../third_party/Maia2-LICENSE.txt");
 pub fn install_downloaded(path: &Path) -> Result<bool, String> {
     let installed = install_verified(path)?;
     if installed {
-        // The MIT notice travels with every copy of the weights.
+        // The MIT notice travels with every copy of the weights. Write it whole (temp file
+        // then rename) so a full disk never leaves a partial notice that looks complete.
         let notice = path.with_file_name("Maia2-LICENSE.txt");
-        if !notice.is_file() {
-            let _ = fs::write(notice, LICENSE);
+        if fs::read_to_string(&notice).ok().as_deref() != Some(LICENSE) {
+            let temp = path.with_file_name("Maia2-LICENSE.txt.part");
+            fs::write(&temp, LICENSE)
+                .and_then(|_| fs::rename(&temp, &notice))
+                .map_err(|e| {
+                    let _ = fs::remove_file(&temp);
+                    format!("Cannot save the Maia license notice: {e}")
+                })?;
         }
     }
     Ok(installed)

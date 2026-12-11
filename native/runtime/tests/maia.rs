@@ -1,6 +1,6 @@
 use chesspilot_runtime::{
     engine::Score,
-    human::{after_our_move, is_blunder, rating_label, value},
+    human::{after_our_move, in_opening, is_blunder, rating_label, value},
     maia::{self, encode, legal_odds, mirror_move, rating_category, sample},
 };
 use serde_json::Value;
@@ -254,4 +254,23 @@ fn human_player_picks_varied_legal_moves_and_handles_game_over() {
         "{notes:?}"
     );
     let _ = std::fs::remove_dir_all(&temp);
+}
+
+#[test]
+fn only_real_openings_use_the_opening_rule() {
+    // Start position and an early opening: full board, low move number.
+    assert!(in_opening(
+        "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
+    ));
+    assert!(in_opening(
+        "r1bqkbnr/pppp1ppp/2n5/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R w KQkq - 2 3"
+    ));
+    // A captured middlegame has no history, so its FEN says move 1.
+    assert!(!in_opening(
+        "r4rk1/pp3ppp/2n5/3q4/3P4/5N2/PP3PPP/R2Q1RK1 w - - 0 1"
+    ));
+    // Past the tenth ply, even with every piece on the board.
+    assert!(!in_opening(
+        "r1bqkb1r/pppp1ppp/2n2n2/4p3/4P3/2N2N2/PPPP1PPP/R1BQKB1R w KQkq - 4 6"
+    ));
 }
