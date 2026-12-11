@@ -132,7 +132,14 @@ jobs:
       - name: Download the official macOS Stockfish and check it answers UCI
         env:
           CHESSPILOT_DOWNLOAD_TEST: '1'
-        run: cargo test --manifest-path native/Cargo.toml --release --locked --test installer real_https_download_and_cpu_install_pass_uci -- --ignored --nocapture
+        # The app looks up Stockfish through GitHub's anonymous API; shared macOS runners
+        # sometimes hit its per-address limit (403), so retry before failing.
+        run: |
+          for attempt in 1 2 3; do
+            cargo test --manifest-path native/Cargo.toml --release --locked --test installer real_https_download_and_cpu_install_pass_uci -- --ignored --nocapture && exit 0
+            [ "$attempt" = 3 ] || { echo "Attempt $attempt failed; retrying in 60 s"; sleep 60; }
+          done
+          exit 1
       - name: Probe screen capture and pointer control (needs permissions the runner may lack)
         continue-on-error: true
         env:
