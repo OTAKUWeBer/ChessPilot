@@ -171,6 +171,29 @@ impl EngineService {
         }
         result
     }
+    /// The full FEN after playing one legal move.
+    pub fn position_after(
+        &mut self,
+        fen: &str,
+        value: &str,
+        cancelled: &AtomicBool,
+    ) -> io::Result<String> {
+        validate_fen(fen)?;
+        Move::parse(value).map_err(|e| invalid(&e))?;
+        if cancelled.load(Ordering::Acquire) {
+            return Err(interrupted());
+        }
+        self.initialize(cancelled)?;
+        let timeout = self.timeouts.handshake;
+        let process = self.process.as_mut().expect("Initialized above");
+        let result = process
+            .position_after(fen, value, cancelled, timeout)
+            .and_then(|fen| process.ready(timeout, cancelled).map(|_| fen));
+        if result.is_err() {
+            self.cleanup();
+        }
+        result
+    }
     /// Return full metadata only for one legal ply whose complete placement matches the observation.
     pub fn reconcile_reply(
         &mut self,

@@ -108,6 +108,11 @@ jobs:
         run: flutter test --no-pub
       - name: Check real ONNX inference and refined search
         run: cargo test --manifest-path native/Cargo.toml --release --locked --test vision actual_onnx_inference_and_zoom_search_match_reference -- --ignored
+      - name: Check Maia-2 human mode with the published model and real Stockfish
+        shell: bash
+        run: |
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/maia2-rapid.onnx" https://github.com/OTAKUWeBer/ChessPilot/releases/download/maia2-model-v1/maia2-rapid.onnx
+          CHESSPILOT_MAIA_MODEL="$RUNNER_TEMP/maia2-rapid.onnx" cargo test --manifest-path native/Cargo.toml --release --locked --test maia -- --ignored --nocapture --test-threads 1
       - name: Download the official macOS Stockfish and check it answers UCI
         env:
           CHESSPILOT_DOWNLOAD_TEST: '1'
@@ -213,6 +218,11 @@ jobs:
         run: flutter test --no-pub
       - name: Check real ONNX inference and refined search
         run: cargo test --manifest-path native/Cargo.toml --release --locked --test vision actual_onnx_inference_and_zoom_search_match_reference -- --ignored
+      - name: Check Maia-2 human mode with the published model and real Stockfish
+        shell: bash
+        run: |
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/maia2-rapid.onnx" https://github.com/OTAKUWeBer/ChessPilot/releases/download/maia2-model-v1/maia2-rapid.onnx
+          CHESSPILOT_MAIA_MODEL="$RUNNER_TEMP/maia2-rapid.onnx" cargo test --manifest-path native/Cargo.toml --release --locked --test maia -- --ignored --nocapture --test-threads 1
       - name: Probe X11 capture and input capability without a gesture
         if: runner.os == 'Linux'
         env:

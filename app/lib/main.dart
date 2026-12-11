@@ -218,10 +218,7 @@ class _PilotControlsState extends State<PilotControls> {
           controller.state!['engine_ready'] != true;
     }
     return controller.state!['download'] != null ||
-        busy &&
-            (controller.state!['operation'] as String? ?? '').startsWith(
-              'initialize',
-            ) ||
+        busy && _setupOperation ||
         controller.setupAttempted &&
             (controller.state!['engine_ready'] != true ||
                 !controller.isAndroid &&
@@ -232,11 +229,14 @@ class _PilotControlsState extends State<PilotControls> {
   bool get _compactSetup =>
       !controller.isAndroid &&
       _showSetup &&
-      (controller.state!['engine_ready'] != true ||
-          busy &&
-              (controller.state!['operation'] as String? ?? '').startsWith(
-                'initialize',
-              ));
+      (controller.state!['engine_ready'] != true || busy && _setupOperation);
+
+  /// Engine and capture setup take over the window; the Maia check does not.
+  bool get _setupOperation {
+    final operation = controller.state!['operation'] as String? ?? '';
+    return operation.startsWith('initialize') &&
+        operation != 'initialize_human';
+  }
 
   Widget _header() => SizedBox(
     height: controller.isAndroid ? 48 : 40,
@@ -555,32 +555,125 @@ class _PilotControlsState extends State<PilotControls> {
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(5)),
       );
 
-  Widget _depthControl() => Column(
+  bool get maia => controller.state!['engine'] == 'maia';
+  int get rating => (controller.state!['rating'] as num?)?.toInt() ?? 1500;
+  String _ratingLabel(int value) => switch (value) {
+    <= 1000 => 'Under 1100',
+    >= 2000 => '2000+',
+    _ => '$value',
+  };
+
+  Widget _engineControl() => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
-      const Text(
-        'Stockfish Depth:',
-        style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500),
+      SegmentedButton<String>(
+        style: SegmentedButton.styleFrom(
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(5)),
+          minimumSize: Size(0, controller.isAndroid ? 44 : 36),
+        ),
+        showSelectedIcon: false,
+        segments: const [
+          ButtonSegment(
+            value: 'stockfish',
+            label: Text('Stockfish'),
+            tooltip: 'Plays the strongest move',
+          ),
+          ButtonSegment(
+            value: 'maia',
+            label: Text('Maia'),
+            tooltip: 'Plays like a human at the chosen rating',
+          ),
+        ],
+        selected: {maia ? 'maia' : 'stockfish'},
+        onSelectionChanged: (value) =>
+            controller.configure({'engine': value.single}),
+      ),
+      const SizedBox(height: 10),
+      Text(
+        maia ? 'Maia rating:' : 'Stockfish Depth:',
+        style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w500),
       ),
       SizedBox(
         height: controller.isAndroid ? 44 : 30,
-        child: Slider(
-          padding: const EdgeInsets.symmetric(horizontal: 8),
-          min: controller.isAndroid ? 8 : 10,
-          max: 30,
-          divisions: controller.isAndroid ? 22 : 20,
-          value: depth.toDouble(),
-          semanticFormatterCallback: (value) => 'Depth ${value.round()}',
-          onChanged: (value) => controller.configure({'depth': value.round()}),
-        ),
+        child: maia
+            ? Slider(
+                padding: const EdgeInsets.symmetric(horizontal: 8),
+                min: 1000,
+                max: 2000,
+                divisions: 10,
+                value: rating.toDouble(),
+                semanticFormatterCallback: (value) =>
+                    'Rating ${_ratingLabel(value.round())}',
+                onChanged: (value) =>
+                    controller.configure({'rating': value.round()}),
+              )
+            : Slider(
+                padding: const EdgeInsets.symmetric(horizontal: 8),
+                min: controller.isAndroid ? 8 : 10,
+                max: 30,
+                divisions: controller.isAndroid ? 22 : 20,
+                value: depth.toDouble(),
+                semanticFormatterCallback: (value) => 'Depth ${value.round()}',
+                onChanged: (value) =>
+                    controller.configure({'depth': value.round()}),
+              ),
       ),
       Text(
-        'Depth: $depth',
+        maia ? 'Plays like: ${_ratingLabel(rating)}' : 'Depth: $depth',
         textAlign: TextAlign.center,
         style: const TextStyle(fontSize: 12, color: Colors.white70),
       ),
+      if (maia) _maiaStatus(),
     ],
   );
+
+  /// Shown only while Maia is not ready: first-use download, checking, or a retry.
+  Widget _maiaStatus() {
+    final human = controller.state!['human'] as Map? ?? const {};
+    if (human['ready'] == true) return const SizedBox.shrink();
+    final progress = controller.humanProgress;
+    final size = ((human['size'] as num?) ?? 0) / 1048576;
+    final failed =
+        controller.humanError ??
+        (!busy && progress == null && controller.error != null
+            ? 'Maia could not be set up.'
+            : null);
+    return Padding(
+      padding: const EdgeInsets.only(top: 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (progress != null) ...[
+            LinearProgressIndicator(value: progress),
+            const SizedBox(height: 4),
+          ],
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  failed ??
+                      (progress != null
+                          ? 'Downloading Maia: ${(progress * size).toStringAsFixed(1)} / ${size.toStringAsFixed(1)} MB'
+                          : 'Preparing Maia (one-time ${size.round()} MB download)...'),
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: failed != null
+                        ? Theme.of(context).colorScheme.error
+                        : Colors.white70,
+                  ),
+                ),
+              ),
+              if (failed != null)
+                TextButton(
+                  onPressed: controller.retryHuman,
+                  child: const Text('Try again'),
+                ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
 
   Widget _delayControl() => Wrap(
     alignment: WrapAlignment.spaceBetween,
@@ -656,6 +749,10 @@ class _PilotControlsState extends State<PilotControls> {
             _ => controller.state!['status'] as String,
           };
     final move = (controller.state!['analysis'] as Map?)?['best_move'];
+    final human = controller.state!['human'] as Map?;
+    final humanNote = maia && error == null
+        ? (human ?? const {})['note']
+        : null;
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
@@ -695,6 +792,13 @@ class _PilotControlsState extends State<PilotControls> {
               ),
             ],
           ),
+          if (humanNote case final String note) ...[
+            const SizedBox(height: 6),
+            Text(
+              note,
+              style: const TextStyle(fontSize: 12, color: Colors.white70),
+            ),
+          ],
           if (error != null || result != null) ...[
             const SizedBox(height: 8),
             Text(
@@ -770,7 +874,7 @@ class _PilotControlsState extends State<PilotControls> {
               ],
             ),
             const SizedBox(height: 18),
-            _depthControl(),
+            _engineControl(),
             const Divider(height: 26),
             _delayControl(),
             const SizedBox(height: 16),
@@ -866,7 +970,7 @@ class _PilotControlsState extends State<PilotControls> {
             const SizedBox(height: 8),
             _moveStatus(),
             const Divider(height: 26),
-            _depthControl(),
+            _engineControl(),
           ],
         ],
       ),
@@ -890,13 +994,17 @@ class _PilotControlsState extends State<PilotControls> {
                   const SingleActivator(LogicalKeyboardKey.keyB): () =>
                       selectColor('Black'),
                   const SingleActivator(LogicalKeyboardKey.arrowRight): () =>
-                      controller.configure({
-                        'depth': (depth + 1).clamp(10, 30),
-                      }),
+                      controller.configure(
+                        maia
+                            ? {'rating': (rating + 100).clamp(1000, 2000)}
+                            : {'depth': (depth + 1).clamp(10, 30)},
+                      ),
                   const SingleActivator(LogicalKeyboardKey.arrowLeft): () =>
-                      controller.configure({
-                        'depth': (depth - 1).clamp(10, 30),
-                      }),
+                      controller.configure(
+                        maia
+                            ? {'rating': (rating - 100).clamp(1000, 2000)}
+                            : {'depth': (depth - 1).clamp(10, 30)},
+                      ),
                   const SingleActivator(LogicalKeyboardKey.keyP): () {
                     play();
                   },

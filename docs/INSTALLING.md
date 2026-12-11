@@ -197,7 +197,18 @@ ChessPilot's release manifest requests foreground screen sharing and notificatio
 
 Keep the whole 2D board visible and clear of the app/overlay. Choose the side you are playing, set applicable castling rights, select Click or Drag, and start **Play Next Move** or **Auto on your turn**. Use **Stop** to pause and **New game** after checkmate/stalemate. Castling rights update after confirmed moves; a screenshot cannot reveal moves made before tracking started.
 
-The model is included on every platform. Desktop downloads Stockfish only when absent; Android packages its engine/network. Capture, detection and analysis work locally after setup. Engine tuning and defaults are in [ENGINE_CONFIG.md](ENGINE_CONFIG.md).
+The model is included on every platform. Desktop downloads Stockfish only when absent; Android packages its engine/network. Capture, detection and analysis work locally after setup.
+
+**Maia (human-like play).** The Maia model is not included in any package. It downloads once (42 MB) the first time you choose **Maia**, and its checksum is checked. If you only use Stockfish, nothing extra is downloaded. Where it is stored:
+
+| Platform | Location |
+| --- | --- |
+| Windows | `%LOCALAPPDATA%\ChessPilot\models` |
+| Linux | `~/.local/share/chesspilot/models` |
+| macOS | `~/Library/Application Support/ChessPilot/models` |
+| Android | App-private storage |
+
+Android asks for no new permission prompt, but the app now declares internet access, used only for this download. If the download fails, check your connection and tap **Try again**. Engine tuning and defaults are in [ENGINE_CONFIG.md](ENGINE_CONFIG.md).
 
 ## If setup fails
 

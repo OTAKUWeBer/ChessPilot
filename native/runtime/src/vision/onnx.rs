@@ -11,35 +11,44 @@ use std::{
 };
 static RUNTIME: Mutex<Option<PathBuf>> = Mutex::new(None);
 
+/// Load ONNX Runtime once per process; board detection and Maia-2 share it.
+pub fn ensure_onnx_runtime(runtime: &Path) -> Result<(), String> {
+    let runtime = runtime
+        .canonicalize()
+        .map_err(|e| format!("ONNX Runtime is missing: {e}"))?;
+    let mut initialized = RUNTIME
+        .lock()
+        .map_err(|_| "ONNX initialization lock failed")?;
+    if let Some(existing) = initialized.as_ref() {
+        return if *existing == runtime {
+            Ok(())
+        } else {
+            Err("Restart the application before changing ONNX Runtime libraries".into())
+        };
+    }
+    // The binding may panic when loading an incompatible dynamic library.
+    std::panic::catch_unwind(|| {
+        ort::init_from(runtime.to_string_lossy())
+            .with_name("ChessPilot")
+            .commit()
+            .map_err(|e| e.to_string())
+    })
+    .unwrap_or_else(|_| Err("ONNX Runtime could not be initialized".into()))?;
+    *initialized = Some(runtime);
+    Ok(())
+}
+
 pub struct OnnxPredictor {
     session: Session,
 }
 impl OnnxPredictor {
     pub fn load(model: &Path, runtime: &Path) -> Result<Self, String> {
-        let runtime = runtime
-            .canonicalize()
-            .map_err(|e| format!("ONNX Runtime is missing: {e}"))?;
         if !model.is_file() {
             return Err("Chess detection model is missing".into());
         }
-        let mut initialized = RUNTIME
-            .lock()
-            .map_err(|_| "ONNX initialization lock failed")?;
-        if initialized
-            .as_ref()
-            .is_some_and(|existing| *existing != runtime)
-        {
-            return Err("Restart the application before changing ONNX Runtime libraries".into());
-        }
+        ensure_onnx_runtime(runtime)?;
         // The binding may panic when loading an incompatible dynamic library.
         let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-            if initialized.is_none() {
-                ort::init_from(runtime.to_string_lossy())
-                    .with_name("ChessPilot")
-                    .commit()
-                    .map_err(|e| e.to_string())?;
-                *initialized = Some(runtime);
-            }
             let session = Session::builder()
                 .map_err(|e| e.to_string())?
                 .commit_from_file(model)

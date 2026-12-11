@@ -85,6 +85,7 @@ pub fn request(value: Value) -> Result<Value, String> {
         "initialize_engine" => session.initialize_engine(&value)?,
         "initialize" => session.initialize(&value, true)?,
         "initialize_capture" => session.initialize_capture(&value)?,
+        "initialize_human" => session.initialize_human(&value)?,
         "play" => session.play(&value)?,
         "set_auto" => {
             if value
