@@ -110,9 +110,23 @@ jobs:
         run: cargo test --manifest-path native/Cargo.toml --release --locked --test vision actual_onnx_inference_and_zoom_search_match_reference -- --ignored
       - name: Check Maia-2 human mode with the published model and real Stockfish
         shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           curl -fsSL --retry 3 -o "$RUNNER_TEMP/maia2-rapid.onnx" https://github.com/OTAKUWeBer/ChessPilot/releases/download/maia2-model-v1/maia2-rapid.onnx
-          CHESSPILOT_MAIA_MODEL="$RUNNER_TEMP/maia2-rapid.onnx" cargo test --manifest-path native/Cargo.toml --release --locked --test maia -- --ignored --nocapture --test-threads 1
+          # Authenticated download: shared runners hit the anonymous GitHub API rate limit.
+          case "$RUNNER_OS" in
+            macOS) name=stockfish-macos-universal; archive=$name.tar.gz ;;
+            Linux) name=stockfish-linux-x86-64-universal; archive=$name.tar.gz ;;
+            Windows) name=stockfish-windows-x86-64-universal.exe; archive=stockfish-windows-x86-64-universal.zip ;;
+          esac
+          sf="$RUNNER_TEMP/stockfish-official"
+          mkdir -p "$sf"
+          gh release download --repo official-stockfish/Stockfish --pattern "$archive" --dir "$sf"
+          if [[ $archive == *.zip ]]; then unzip -q "$sf/$archive" -d "$sf"; else tar -xzf "$sf/$archive" -C "$sf"; fi
+          chmod +x "$sf/stockfish/$name"
+          CHESSPILOT_STOCKFISH="$sf/stockfish/$name" CHESSPILOT_MAIA_MODEL="$RUNNER_TEMP/maia2-rapid.onnx" \
+            cargo test --manifest-path native/Cargo.toml --release --locked --test maia -- --ignored --nocapture --test-threads 1
       - name: Download the official macOS Stockfish and check it answers UCI
         env:
           CHESSPILOT_DOWNLOAD_TEST: '1'
@@ -220,9 +234,23 @@ jobs:
         run: cargo test --manifest-path native/Cargo.toml --release --locked --test vision actual_onnx_inference_and_zoom_search_match_reference -- --ignored
       - name: Check Maia-2 human mode with the published model and real Stockfish
         shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           curl -fsSL --retry 3 -o "$RUNNER_TEMP/maia2-rapid.onnx" https://github.com/OTAKUWeBer/ChessPilot/releases/download/maia2-model-v1/maia2-rapid.onnx
-          CHESSPILOT_MAIA_MODEL="$RUNNER_TEMP/maia2-rapid.onnx" cargo test --manifest-path native/Cargo.toml --release --locked --test maia -- --ignored --nocapture --test-threads 1
+          # Authenticated download: shared runners hit the anonymous GitHub API rate limit.
+          case "$RUNNER_OS" in
+            macOS) name=stockfish-macos-universal; archive=$name.tar.gz ;;
+            Linux) name=stockfish-linux-x86-64-universal; archive=$name.tar.gz ;;
+            Windows) name=stockfish-windows-x86-64-universal.exe; archive=stockfish-windows-x86-64-universal.zip ;;
+          esac
+          sf="$RUNNER_TEMP/stockfish-official"
+          mkdir -p "$sf"
+          gh release download --repo official-stockfish/Stockfish --pattern "$archive" --dir "$sf"
+          if [[ $archive == *.zip ]]; then unzip -q "$sf/$archive" -d "$sf"; else tar -xzf "$sf/$archive" -C "$sf"; fi
+          chmod +x "$sf/stockfish/$name"
+          CHESSPILOT_STOCKFISH="$sf/stockfish/$name" CHESSPILOT_MAIA_MODEL="$RUNNER_TEMP/maia2-rapid.onnx" \
+            cargo test --manifest-path native/Cargo.toml --release --locked --test maia -- --ignored --nocapture --test-threads 1
       - name: Probe X11 capture and input capability without a gesture
         if: runner.os == 'Linux'
         env:
