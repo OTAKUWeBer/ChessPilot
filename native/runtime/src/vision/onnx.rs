@@ -11,6 +11,11 @@ use std::{
 };
 static RUNTIME: Mutex<Option<PathBuf>> = Mutex::new(None);
 
+/// The ONNX Runtime library this process already loaded, if any.
+pub fn onnx_runtime_in_use() -> Option<PathBuf> {
+    RUNTIME.lock().ok().and_then(|runtime| runtime.clone())
+}
+
 /// Load ONNX Runtime once per process; board detection and Maia-2 share it.
 pub fn ensure_onnx_runtime(runtime: &Path) -> Result<(), String> {
     let runtime = runtime

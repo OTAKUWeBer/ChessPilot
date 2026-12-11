@@ -74,6 +74,14 @@ pub fn vision_paths(model: Option<&str>, runtime: Option<&str>) -> io::Result<(P
             }
         })?,
     };
+    Ok((model, onnx_runtime_path(runtime)?))
+}
+
+/// The ONNX Runtime library: the given path, or the one bundled with the app.
+pub fn onnx_runtime_path(runtime: Option<&str>) -> io::Result<PathBuf> {
+    if let Some(path) = runtime {
+        return Ok(PathBuf::from(path));
+    }
     let name = if cfg!(windows) {
         "onnxruntime.dll"
     } else if cfg!(target_os = "macos") {
@@ -81,11 +89,7 @@ pub fn vision_paths(model: Option<&str>, runtime: Option<&str>) -> io::Result<(P
     } else {
         "libonnxruntime.so"
     };
-    let runtime = match runtime {
-        Some(path) => PathBuf::from(path),
-        None => resource_path(name, &directories)?,
-    };
-    Ok((model, runtime))
+    resource_path(name, &native_asset_directories()?)
 }
 
 /// Resolve an existing bundle/development asset without moving the user's file.

@@ -105,6 +105,8 @@ jobs:
         run: bash tool/build_macos.sh
       - name: Run Flutter against the packaged runtime
         working-directory: app
+        env:
+          CHESSPILOT_MAIA_LIVE: '1'
         run: flutter test --no-pub
       - name: Check real ONNX inference and refined search
         run: cargo test --manifest-path native/Cargo.toml --release --locked --test vision actual_onnx_inference_and_zoom_search_match_reference -- --ignored
@@ -123,7 +125,7 @@ jobs:
           sf="$RUNNER_TEMP/stockfish-official"
           mkdir -p "$sf"
           gh release download --repo official-stockfish/Stockfish --pattern "$archive" --dir "$sf"
-          if [[ $archive == *.zip ]]; then unzip -q "$sf/$archive" -d "$sf"; else tar -xzf "$sf/$archive" -C "$sf"; fi
+          if [[ $archive == *.zip ]]; then 7z x -bd -y "-o$sf" "$sf/$archive" > /dev/null; else tar -xzf "$sf/$archive" -C "$sf"; fi
           chmod +x "$sf/stockfish/$name"
           CHESSPILOT_STOCKFISH="$sf/stockfish/$name" CHESSPILOT_MAIA_MODEL="$RUNNER_TEMP/maia2-rapid.onnx" \
             cargo test --manifest-path native/Cargo.toml --release --locked --test maia -- --ignored --nocapture --test-threads 1
@@ -229,6 +231,8 @@ jobs:
         run: flutter build ${{ matrix.platform }} --release --no-pub
       - name: Run Flutter against the packaged runtime
         working-directory: app
+        env:
+          CHESSPILOT_MAIA_LIVE: '1'
         run: flutter test --no-pub
       - name: Check real ONNX inference and refined search
         run: cargo test --manifest-path native/Cargo.toml --release --locked --test vision actual_onnx_inference_and_zoom_search_match_reference -- --ignored
@@ -247,7 +251,7 @@ jobs:
           sf="$RUNNER_TEMP/stockfish-official"
           mkdir -p "$sf"
           gh release download --repo official-stockfish/Stockfish --pattern "$archive" --dir "$sf"
-          if [[ $archive == *.zip ]]; then unzip -q "$sf/$archive" -d "$sf"; else tar -xzf "$sf/$archive" -C "$sf"; fi
+          if [[ $archive == *.zip ]]; then 7z x -bd -y "-o$sf" "$sf/$archive" > /dev/null; else tar -xzf "$sf/$archive" -C "$sf"; fi
           chmod +x "$sf/stockfish/$name"
           CHESSPILOT_STOCKFISH="$sf/stockfish/$name" CHESSPILOT_MAIA_MODEL="$RUNNER_TEMP/maia2-rapid.onnx" \
             cargo test --manifest-path native/Cargo.toml --release --locked --test maia -- --ignored --nocapture --test-threads 1
