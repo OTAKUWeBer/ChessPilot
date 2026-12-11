@@ -2,15 +2,20 @@ use chesspilot_runtime::resources::*;
 use std::{
     fs,
     path::PathBuf,
+    sync::atomic::{AtomicUsize, Ordering},
     time::{SystemTime, UNIX_EPOCH},
 };
+
+// Parallel tests can read the same clock value on Windows; a counter keeps folders apart.
+static NEXT: AtomicUsize = AtomicUsize::new(0);
 
 struct Temp(PathBuf);
 impl Temp {
     fn new() -> Self {
         let path = std::env::temp_dir().join(format!(
-            "chesspilot-resources-{}-{}",
+            "chesspilot-resources-{}-{}-{}",
             std::process::id(),
+            NEXT.fetch_add(1, Ordering::Relaxed),
             SystemTime::now()
                 .duration_since(UNIX_EPOCH)
                 .unwrap()
