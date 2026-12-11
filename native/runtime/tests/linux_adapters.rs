@@ -214,8 +214,10 @@ fn compositor(mode: &str) -> (Fragmented, Trace, thread::JoinHandle<()>) {
     let mode = mode.to_owned();
     let worker = thread::spawn(move || {
         let (mut stream, _) = listener.accept().unwrap();
+        // The client closing the socket ends this loop; the timeout only guards against a
+        // hung client, so keep it well above a slow shared runner's scheduling stalls.
         stream
-            .set_read_timeout(Some(Duration::from_secs(2)))
+            .set_read_timeout(Some(Duration::from_secs(10)))
             .unwrap();
         stream.set_nodelay(true).unwrap();
         let mut first_sync = true;
