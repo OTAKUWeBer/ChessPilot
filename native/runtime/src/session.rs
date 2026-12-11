@@ -52,6 +52,12 @@ struct State {
     input_in_flight: bool,
     confirmed_source: Option<CaptureBounds>,
     download: Option<Value>,
+    human: bool,
+    rating: u32,
+    human_ready: bool,
+    human_missing: bool,
+    human_path: Option<PathBuf>,
+    human_note: Option<String>,
 }
 impl Default for State {
     fn default() -> Self {
@@ -71,6 +77,12 @@ impl Default for State {
             input_in_flight: false,
             confirmed_source: None,
             download: None,
+            human: false,
+            rating: crate::maia::DEFAULT_RATING,
+            human_ready: false,
+            human_missing: false,
+            human_path: None,
+            human_note: None,
         }
     }
 }
@@ -78,6 +90,7 @@ pub struct Session {
     state: Mutex<State>,
     engine: Mutex<Option<EngineService>>,
     vision: Mutex<Option<BoardReader<OnnxPredictor>>>,
+    maia: Mutex<Option<crate::maia::MaiaModel>>,
     cancelled: AtomicBool,
     closed: AtomicBool,
     generation: AtomicU64,
@@ -89,6 +102,7 @@ impl Default for Session {
             state: Mutex::new(State::default()),
             engine: Mutex::new(None),
             vision: Mutex::new(None),
+            maia: Mutex::new(None),
             cancelled: AtomicBool::new(false),
             closed: AtomicBool::new(false),
             generation: AtomicU64::new(0),
@@ -157,7 +171,11 @@ fn played(state: &mut State, outcome: MoveOutcome) -> Result<(), String> {
     if let Some(position) = outcome.position() {
         confirm(state, position)?;
         let value = outcome.analysis.best_move.as_deref().unwrap_or("");
-        state.status = format!("Best Move: {value}\nMove Played: {value}");
+        state.status = if state.human {
+            format!("Move Played: {value}")
+        } else {
+            format!("Best Move: {value}\nMove Played: {value}")
+        };
         // A verified mate-in-one is checkmate; a negative mate score is still a future threat.
         if outcome.analysis.score == Some(Score::Mate(1)) {
             state.game_result = Some("checkmate");
@@ -219,6 +237,9 @@ impl Session {
             "auto_mode":s.auto_mode,"auto_available":s.game_result.is_none() && s.engine_ready && s.capture_ready && s.game.color_indicator.is_some(),
             "generation":self.generation.load(Ordering::Acquire),"error":s.error,
             "download":s.download,
+            "engine":if s.human {"maia"} else {"stockfish"},"rating":s.rating,
+            "human":{"ready":s.human_ready,"missing":s.human_missing,"path":s.human_path.as_ref().map(|p|p.to_string_lossy()),
+                "url":crate::maia::MODEL_URL,"sha256":crate::maia::MODEL_SHA256,"size":crate::maia::MODEL_SIZE,"note":s.human_note},
             "analysis":s.analysis.as_ref().map(|a|json!({"best_move":a.best_move,"updated_fen":a.updated_fen,"depth":a.depth,"score":score(a.score),"stopped":a.stopped}))})
     }
     pub fn configure(&self, args: &Value) -> Result<(), String> {
@@ -228,6 +249,25 @@ impl Session {
         }
         let mut settings = s.settings.clone();
         let mut color = s.game.color_indicator;
+        let mut human = s.human;
+        let mut rating = s.rating;
+        if let Some(value) = args.get("engine") {
+            human = match value.as_str() {
+                Some("maia") => true,
+                Some("stockfish") => false,
+                _ => return Err("Expected stockfish or maia engine".into()),
+            };
+        }
+        if let Some(value) = args.get("rating") {
+            rating = value
+                .as_u64()
+                .filter(|n| {
+                    (u64::from(crate::maia::MIN_RATING)..=u64::from(crate::maia::MAX_RATING))
+                        .contains(n)
+                        && n % 100 == 0
+                })
+                .ok_or("Rating must be 1000 to 2000 in steps of 100")? as u32;
+        }
         if let Some(value) = args.get("depth") {
             settings.depth = value
                 .as_u64()
@@ -263,7 +303,11 @@ impl Session {
                 )?)
             };
         }
-        if color != s.game.color_indicator || settings != s.settings {
+        if color != s.game.color_indicator
+            || settings != s.settings
+            || human != s.human
+            || rating != s.rating
+        {
             s.auto_mode = false;
             if s.input_in_flight {
                 s.history_valid = false;
@@ -287,6 +331,11 @@ impl Session {
             s.confirmed_source = None;
         }
         s.settings = settings;
+        if human != s.human || rating != s.rating {
+            s.human_note = None;
+        }
+        s.human = human;
+        s.rating = rating;
         s.error = None;
         s.game.color_indicator = color;
         sync_castling(&mut s);
@@ -547,6 +596,71 @@ impl Session {
             session.load_capture(id, &args)
         })
     }
+    /// Load the Maia-2 model if it is present and verified; otherwise report that the app
+    /// must download it to `human.path` (as `.part`) and call this again.
+    pub fn initialize_human(self: &Arc<Self>, args: &Value) -> Result<(), String> {
+        let text = |key: &str| -> Result<Option<String>, String> {
+            args.get(key)
+                .map(|v| {
+                    v.as_str()
+                        .map(str::to_owned)
+                        .ok_or_else(|| format!("Expected {key} string"))
+                })
+                .transpose()
+        };
+        let model_path = text("model_path")?;
+        let runtime_path = text("runtime_path")?;
+        let folder = if cfg!(target_os = "android") {
+            Some(
+                PathBuf::from(
+                    model_path
+                        .as_deref()
+                        .ok_or("Android needs its model folder")?,
+                )
+                .parent()
+                .ok_or("Android model folder is missing")?
+                .to_path_buf(),
+            )
+        } else {
+            None
+        };
+        let path = crate::maia::model_path(folder.as_deref())?;
+        if let Some(parent) = path.parent() {
+            std::fs::create_dir_all(parent)
+                .map_err(|e| format!("Cannot create {}: {e}", parent.display()))?;
+        }
+        lock(&self.state).human_path = Some(path.clone());
+        self.launch("initialize_human", move |session, id| {
+            {
+                let mut state = lock(&session.state);
+                state.status = "Checking Maia model...".into();
+                state.human_missing = false;
+            }
+            let present = crate::maia::install_downloaded(&path)?;
+            if !present {
+                let mut state = lock(&session.state);
+                if session.generation.load(Ordering::Acquire) == id {
+                    state.human_missing = true;
+                    state.human_ready = false;
+                    state.status = "Maia needs a one-time download".into();
+                }
+                return Ok(());
+            }
+            let (_, runtime) =
+                resources::vision_paths(model_path.as_deref(), runtime_path.as_deref())
+                    .map_err(|e| e.to_string())?;
+            let model = crate::maia::MaiaModel::load(&path, &runtime)?;
+            let mut state = lock(&session.state);
+            if session.generation.load(Ordering::Acquire) != id {
+                return Ok(());
+            }
+            *lock(&session.maia) = Some(model);
+            state.human_ready = true;
+            state.human_missing = false;
+            state.status = "Maia ready".into();
+            Ok(())
+        })
+    }
     pub fn play(self: &Arc<Self>, args: &Value) -> Result<(), String> {
         let target = args
             .get("return_target")
@@ -634,6 +748,11 @@ impl Session {
                 if state.game.color_indicator.is_none() {
                     return Err("Choose your color first".into());
                 }
+                if state.human && !state.human_ready {
+                    return Err(
+                        "Maia isn't set up yet. Switch to Maia again to finish setup".into(),
+                    );
+                }
             }
             self.launch(
                 if automatic { "auto" } else { "play" },
@@ -648,7 +767,7 @@ impl Session {
                             ),
                         };
                     use crate::controller::{self, Automation, Perception};
-                    let (settings, color, position) = {
+                    let (settings, color, position, human, rating) = {
                         let state = lock(&session.state);
                         if session.generation.load(Ordering::Acquire) != id {
                             return Ok(());
@@ -660,6 +779,8 @@ impl Session {
                                 .color_indicator
                                 .ok_or("Choose your color first")?,
                             known_position(&state),
+                            state.human,
+                            state.rating,
                         )
                     };
                     let mut vision = lock(&session.vision);
@@ -670,13 +791,37 @@ impl Session {
                     };
                     let mut engine = lock(&session.engine);
                     let mut progress_error = None;
+                    let check_depth = if cfg!(target_os = "android") { 10 } else { 12 };
                     let mut progress = |event| {
-                        if let Err(error) = session.progress(id, settings.depth, event) {
+                        let target = if human { check_depth } else { settings.depth };
+                        if let Err(error) = session.progress(id, target, event) {
                             progress_error = Some(error);
                             session.cancel();
                         }
                     };
                     let engine = engine.as_mut().ok_or("Engine is unavailable")?;
+                    let mut maia = lock(&session.maia);
+                    let mut report = |note: String| {
+                        let mut state = lock(&session.state);
+                        if session.generation.load(Ordering::Acquire) == id {
+                            state.human_note = Some(note);
+                        }
+                    };
+                    let mut human_player;
+                    let mut engine = if human {
+                        human_player = crate::human::HumanPlayer {
+                            engine,
+                            model: maia.as_mut().ok_or("Maia model is unavailable")?,
+                            rating,
+                            check_depth,
+                            random: crate::maia::Random::from_clock(),
+                            report: &mut report,
+                        };
+                        crate::human::Player::Human(&mut human_player)
+                    } else {
+                        crate::human::Player::Stockfish(engine)
+                    };
+                    let engine = &mut engine;
                     let result = if automatic {
                         controller::auto_play(
                             &mut source,
@@ -782,6 +927,7 @@ impl Session {
         }
         *lock(&self.engine) = None;
         *lock(&self.vision) = None;
+        *lock(&self.maia) = None;
         let mut state = lock(&self.state);
         state.engine_ready = false;
         state.capture_ready = false;

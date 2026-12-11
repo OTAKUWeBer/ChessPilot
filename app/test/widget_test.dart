@@ -11,6 +11,7 @@ class ActionController extends PilotController {
   int plays = 0;
   int logsOpened = 0;
   int captureRetries = 0;
+  int humanSetups = 0;
   Map<String, dynamic>? playedWith;
   @override
   Future<Map<String, dynamic>> diagnostics() async => {
@@ -35,6 +36,10 @@ class ActionController extends PilotController {
   void command(String name, [Map<String, dynamic> values = const {}]) {
     if (name == 'initialize_capture') {
       captureRetries++;
+      return;
+    }
+    if (name == 'initialize_human') {
+      humanSetups++;
       return;
     }
     if (name == 'play') {
@@ -498,4 +503,39 @@ void main() {
       expect(tester.takeException(), isNull);
     },
   );
+  testWidgets('Maia switch swaps depth for rating and sets Maia up once', (
+    tester,
+  ) async {
+    final controller = ActionController()..initialize(initializeEngine: false);
+    addTearDown(() async {
+      await controller.close();
+      controller.dispose();
+    });
+    await tester.pumpWidget(ChessPilotApp(controller: controller));
+    expect(find.text('Stockfish Depth:'), findsOneWidget);
+    await tester.tap(find.text('Maia'));
+    await tester.pump();
+    expect(controller.state!['engine'], 'maia');
+    expect(controller.humanSetups, 1);
+    expect(find.text('Maia rating:'), findsOneWidget);
+    expect(find.text('Plays like: 1500'), findsOneWidget);
+    expect(find.textContaining('Preparing Maia'), findsOneWidget);
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+    await tester.pump();
+    expect(controller.state!['rating'], 1600);
+    controller.state!['human'] = {
+      ...(controller.state!['human'] as Map),
+      'ready': true,
+    };
+    controller.notifyListeners();
+    await tester.pump();
+    expect(find.textContaining('Preparing Maia'), findsNothing);
+    await tester.tap(find.text('Stockfish'));
+    await tester.pump();
+    expect(controller.state!['engine'], 'stockfish');
+    expect(find.text('Stockfish Depth:'), findsOneWidget);
+    expect(controller.humanSetups, 1);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
+  });
 }

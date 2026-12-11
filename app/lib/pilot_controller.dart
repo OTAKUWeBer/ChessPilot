@@ -25,6 +25,12 @@ class PilotController extends ChangeNotifier {
   bool _disposed = false;
   Future<void>? _closing;
 
+  /// Maia download progress from 0 to 1 while it runs, otherwise null.
+  double? humanProgress;
+  String? humanError;
+  bool _downloadingHuman = false;
+  bool _humanRequested = false;
+
   void initialize({bool initializeEngine = true, NativeClient? client}) {
     if (_disposed || _session != null || _connecting || _closing != null) {
       return;
@@ -119,6 +125,102 @@ class PilotController extends ChangeNotifier {
   }
 
   void configure(Map<String, dynamic> values) => command('configure', values);
+
+  /// Retry Maia setup after a failed download or check.
+  void retryHuman() {
+    humanError = null;
+    _humanRequested = false;
+    _syncHuman();
+    notifyListeners();
+  }
+
+  /// When Maia is selected: load it, or download it once and then load it.
+  void _syncHuman() {
+    final current = state;
+    if (current == null || _disposed) return;
+    if (current['engine'] != 'maia') {
+      _humanRequested = false;
+      return;
+    }
+    final human = current['human'] as Map? ?? const {};
+    if (human['ready'] == true ||
+        current['busy'] == true ||
+        _downloadingHuman ||
+        humanError != null) {
+      return;
+    }
+    if (human['missing'] == true) {
+      unawaited(_downloadHuman(human));
+    } else if (!_humanRequested) {
+      _humanRequested = true;
+      command('initialize_human');
+    }
+  }
+
+  Future<void> _downloadHuman(Map human) async {
+    final path = human['path'] as String?;
+    final url = human['url'] as String?;
+    final size = (human['size'] as num?)?.toInt() ?? 0;
+    if (path == null || url == null || size <= 0) return;
+    _downloadingHuman = true;
+    humanProgress = 0;
+    notifyListeners();
+    final part = File('$path.part');
+    final client = HttpClient()
+      ..connectionTimeout = const Duration(seconds: 15)
+      ..userAgent = 'ChessPilot';
+    var ok = false;
+    try {
+      if (await part.exists()) await part.delete();
+      final request = await client.getUrl(Uri.parse(url));
+      final response = await request.close().timeout(
+        const Duration(seconds: 30),
+      );
+      if (response.statusCode != HttpStatus.ok) {
+        throw HttpException('server answered ${response.statusCode}');
+      }
+      final sink = part.openWrite();
+      var received = 0;
+      var shown = 0.0;
+      try {
+        await for (final chunk in response.timeout(
+          const Duration(seconds: 30),
+        )) {
+          received += chunk.length;
+          if (received > size) throw const HttpException('file is too large');
+          sink.add(chunk);
+          final progress = received / size;
+          if (progress - shown >= 0.01) {
+            shown = progress;
+            humanProgress = progress;
+            if (!_disposed) notifyListeners();
+          }
+        }
+      } finally {
+        await sink.close();
+      }
+      if (received != size) throw const HttpException('download ended early');
+      ok = true;
+    } catch (e) {
+      humanError = 'Maia download failed. Check your connection.';
+      try {
+        if (await part.exists()) await part.delete();
+      } catch (_) {}
+      debugPrint('Maia download failed: $e');
+    } finally {
+      client.close(force: true);
+      _downloadingHuman = false;
+      humanProgress = null;
+    }
+    if (_disposed) return;
+    if (ok) {
+      _humanRequested = true;
+      command('initialize_human');
+    } else {
+      notifyListeners();
+    }
+  }
+
   Future<Map<String, dynamic>> diagnostics() async {
     final path = _client?.path ?? NativeClient.discover().path;
     return Isolate.run(
@@ -153,6 +255,7 @@ class PilotController extends ChangeNotifier {
       });
       state = result['state'] as Map<String, dynamic>;
       error = state!['error'] as String?;
+      _syncHuman();
       if (state!['busy'] == true && _timer == null) {
         _timer = Timer.periodic(Duration(milliseconds: isAndroid ? 500 : 100), (
           _,

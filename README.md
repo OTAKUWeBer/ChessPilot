@@ -44,7 +44,7 @@
 | :-: | --- | --- |
 | 1 | **Capture** | Takes a screenshot of the screen, kept in memory. Normal play never saves it to disk. |
 | 2 | **Detect** | An ONNX vision model finds the board and every piece, with a refined retry for small boards. |
-| 3 | **Think** | Stockfish runs on your own CPU and picks the best move at the depth you choose. |
+| 3 | **Think** | **Stockfish** picks the best move at the depth you choose, or **Maia** picks the move a human at your chosen rating would play. Both run on your own CPU. |
 | 4 | **Play + verify** | Clicks or drags the piece (taps on Android), then captures again to check the move landed. |
 
 Turn on **Auto** and it repeats this every time your opponent replies: it waits, checks the reply is legal, answers, and keeps going until the game ends. If anything looks uncertain, it stops instead of guessing.
@@ -65,6 +65,7 @@ The macOS app is new and not yet confirmed on a real Mac; see [macOS install not
 ## Features
 
 - **Local analysis:** persistent ONNX detection and Stockfish, with in-memory captures.
+- **Two engines:** Stockfish for the best move, or Maia for human-like moves at a rating from under 1100 to 2000+. Maia skips moves that lose a piece, and plays sound openings.
 - **Small-board recovery:** a bounded refined search retries unreadable board crops before reporting an error.
 - **Manual and Auto play:** Click or Drag, verified moves, legal opponent-reply tracking and waits you can cancel.
 - **Castling and promotions:** confirmed king/rook moves update castling controls for both colors; returning home does not restore lost rights.
@@ -146,6 +147,11 @@ Phone controls do not show desktop shortcuts.
 
 Existing settings are kept. Lower depth means less search work, trading strength for speed. More threads or memory do not guarantee lower total move latency. Optional strength and tablebase settings, and compatibility limits, are explained in [engine configuration](docs/ENGINE_CONFIG.md).
 
+**Maia (human-like play).** Choose **Maia** above the slider, then pick a rating. The first time, ChessPilot downloads the Maia model once (42 MB) and checks its fingerprint; after that it works offline. It is the [Maia-2](https://github.com/CSSLab/maia2) rapid model, converted to ONNX. How it plays:
+- It picks moves by how likely a player at that rating is to play them, so games vary.
+- Stockfish quietly vetoes any move that loses a piece or walks into mate.
+- For the first ten half-moves, which Maia-2 was not trained on, it chooses among Maia's likely moves that Stockfish rates as sound.
+
 <details>
 <summary><b>Window and overlay sizes</b></summary>
 <br />
@@ -208,6 +214,6 @@ Remaining release gates include production signing, clean-install/distribution r
 
 ## License and acknowledgments
 
-ChessPilot source is [MIT licensed](LICENSE). Stockfish is GPL-3.0-or-later; its license/source information comes with packaged/downloaded engines. ONNX Runtime and Pillow-derived preprocessing keep their license notices. Review dependency and model redistribution requirements before publishing binaries.
+ChessPilot source is [MIT licensed](LICENSE). The Maia-2 model is MIT licensed by CSSLab; its [license](native/runtime/third_party/Maia2-LICENSE.txt) is saved next to the downloaded model. Stockfish is GPL-3.0-or-later; its license/source information comes with packaged/downloaded engines. ONNX Runtime and Pillow-derived preprocessing keep their license notices. Review dependency and model redistribution requirements before publishing binaries.
 
-Thanks to [Zai-Kun's 2D chess detector](https://github.com/Zai-Kun/2d-chess-pieces-detection), [Stockfish](https://stockfishchess.org/), Flutter, Rust, ONNX Runtime and the project's contributors and testers.
+Thanks to [Zai-Kun's 2D chess detector](https://github.com/Zai-Kun/2d-chess-pieces-detection), [Stockfish](https://stockfishchess.org/), [Maia-2 by CSSLab](https://github.com/CSSLab/maia2), Flutter, Rust, ONNX Runtime and the project's contributors and testers.

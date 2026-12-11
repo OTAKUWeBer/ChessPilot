@@ -6,7 +6,7 @@ use chesspilot_core::{
     detection::{get_fen_from_position, Detection, CHESSBOARD_CLASS_ID},
     Color,
 };
-pub use onnx::OnnxPredictor;
+pub use onnx::{ensure_onnx_runtime, OnnxPredictor};
 pub use preprocess::{preprocess_image, Letterbox, RgbFrame};
 use std::sync::atomic::{AtomicBool, Ordering};
 
