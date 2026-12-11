@@ -17,7 +17,7 @@ For development builds, desktop packages are also attached to [successful main-b
 | Linux installer | `ChessPilot-linux-x64-installer` artifact; unzip it to find the single `*-setup.run` installer |
 | Linux bundle | `ChessPilot-linux-x64` artifact; unzip it, then extract the enclosed `.tar.gz` |
 | macOS 11+ (experimental) | `ChessPilot-macos-universal-experimental` artifact; unzip it to find `ChessPilot-VERSION-macos-universal-experimental.zip`, then unzip that to get `ChessPilot.app`. See [macOS (experimental)](#macos-experimental). |
-| Android API 24+ | Choose a release APK for your architecture. Manually requested CI runs also provide `ChessPilot-android-candidates`, which use a temporary CI signing key and require maintainer re-signing before distribution. |
+| Android API 24+ | Choose a release APK for your architecture. Main-branch CI runs also provide `ChessPilot-android-candidates`, which use a temporary CI signing key and require maintainer re-signing before distribution. |
 
 The current Windows installer is unsigned. Existing Android APKs use a development signing key; production signing is still a publisher task. A file named “release” is a build mode, not proof of publisher signing. Review any security warning before choosing to install.
 

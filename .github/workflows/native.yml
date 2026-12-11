@@ -12,7 +12,7 @@ on:
       build_android:
         description: Build all Android APK candidates (re-sign locally before distribution)
         type: boolean
-        default: false
+        default: true
 
 permissions:
   contents: read
@@ -24,7 +24,7 @@ concurrency:
 jobs:
   android:
     name: Android APK candidates
-    if: github.event_name == 'workflow_dispatch' && inputs.build_android
+    if: github.event_name != 'workflow_dispatch' || inputs.build_android
     runs-on: ubuntu-22.04
     timeout-minutes: 60
     env:
