@@ -14,11 +14,22 @@ pub fn native_asset_directories() -> io::Result<Vec<PathBuf>> {
         .ok_or_else(|| io::Error::new(io::ErrorKind::NotFound, "Missing executable directory"))?
         .to_path_buf()];
     directories.push(directories[0].join("lib"));
+    if cfg!(target_os = "macos") {
+        // ChessPilot.app/Contents/MacOS -> ../Frameworks (libraries) and ../Resources (model).
+        directories.push(directories[0].join("../Frameworks"));
+        directories.push(directories[0].join("../Resources"));
+    }
     if cfg!(debug_assertions) {
         let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
         directories.push(root.clone());
         directories.push(root.join("assets/models"));
-        let os = if cfg!(windows) { "windows" } else { "linux" };
+        let os = if cfg!(windows) {
+            "windows"
+        } else if cfg!(target_os = "macos") {
+            "macos"
+        } else {
+            "linux"
+        };
         let arch = if cfg!(target_arch = "aarch64") {
             "arm64"
         } else {
@@ -65,6 +76,8 @@ pub fn vision_paths(model: Option<&str>, runtime: Option<&str>) -> io::Result<(P
     };
     let name = if cfg!(windows) {
         "onnxruntime.dll"
+    } else if cfg!(target_os = "macos") {
+        "libonnxruntime.dylib"
     } else {
         "libonnxruntime.so"
     };
@@ -130,6 +143,8 @@ pub fn user_data_directory() -> io::Result<PathBuf> {
         absolute_env("LOCALAPPDATA")
             .or_else(|| home.map(|p| p.join("AppData/Local")))
             .map(|p| p.join("ChessPilot"))
+    } else if cfg!(target_os = "macos") {
+        home.map(|p| p.join("Library/Application Support/ChessPilot"))
     } else {
         absolute_env("XDG_DATA_HOME")
             .or_else(|| home.map(|p| p.join(".local/share")))
@@ -140,6 +155,12 @@ pub fn user_data_directory() -> io::Result<PathBuf> {
 pub fn default_config_path() -> io::Result<PathBuf> {
     if let Some(path) = absolute_env("CHESSPILOT_DATA_HOME") {
         let path = path.join("engine_config.txt");
+        ensure_config_exists(&path)?;
+        return Ok(path);
+    }
+    if cfg!(target_os = "macos") {
+        // Never write inside the signed app bundle.
+        let path = user_data_directory()?.join("engine_config.txt");
         ensure_config_exists(&path)?;
         return Ok(path);
     }

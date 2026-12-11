@@ -3,6 +3,8 @@ pub mod helper;
 pub mod input;
 #[cfg(target_os = "linux")]
 pub mod linux;
+#[cfg(target_os = "macos")]
+pub mod macos;
 pub mod ppm;
 pub mod return_target;
 #[cfg(target_os = "linux")]
@@ -10,7 +12,12 @@ mod unix_socket;
 pub mod wayland;
 #[cfg(windows)]
 pub mod windows;
-pub const SUPPORTED: bool = cfg!(any(windows, target_os = "linux", target_os = "android"));
+pub const SUPPORTED: bool = cfg!(any(
+    windows,
+    target_os = "linux",
+    target_os = "macos",
+    target_os = "android"
+));
 #[cfg(target_os = "android")]
 pub fn open() -> Result<(crate::android::AndroidCapture, crate::android::AndroidInput), String> {
     crate::android::bridge().open()
@@ -21,6 +28,10 @@ pub fn open() -> Result<(windows::WindowsCapture, windows::WindowsPointer), Stri
 }
 #[cfg(target_os = "linux")]
 pub use linux::open;
+#[cfg(target_os = "macos")]
+pub fn open() -> Result<(macos::MacCapture, macos::MacPointer), String> {
+    Ok((macos::MacCapture, macos::MacPointer::new()?))
+}
 pub mod x11_pixels;
 use crate::vision::{BoardReader, Predictor, RgbFrame};
 use chesspilot_core::{

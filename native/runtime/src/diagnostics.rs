@@ -162,6 +162,8 @@ pub fn default_directories(
         absolute("LOCALAPPDATA")
             .or_else(|| home.as_ref().map(|h| h.join("AppData/Local")))
             .map(|h| h.join("ChessPilot/logs"))
+    } else if os == "macos" {
+        home.as_ref().map(|h| h.join("Library/Logs/ChessPilot"))
     } else {
         absolute("XDG_STATE_HOME")
             .or_else(|| absolute("XDG_DATA_HOME"))
@@ -461,10 +463,15 @@ pub fn open_folder() -> Result<(), String> {
         }
         Ok(())
     }
-    #[cfg(target_os = "linux")]
+    #[cfg(any(target_os = "linux", target_os = "macos"))]
     {
         use std::process::{Command, Stdio};
-        let mut child = Command::new("xdg-open")
+        let opener = if cfg!(target_os = "macos") {
+            "/usr/bin/open"
+        } else {
+            "xdg-open"
+        };
+        let mut child = Command::new(opener)
             .arg(&path)
             .stdin(Stdio::null())
             .stdout(Stdio::null())
@@ -479,7 +486,7 @@ pub fn open_folder() -> Result<(), String> {
             .map_err(|e| e.to_string())?;
         Ok(())
     }
-    #[cfg(not(any(windows, target_os = "linux")))]
+    #[cfg(not(any(windows, target_os = "linux", target_os = "macos")))]
     {
         let _ = path;
         Err("Use Share recent logs on Android".into())

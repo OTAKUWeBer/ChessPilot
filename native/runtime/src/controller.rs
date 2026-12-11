@@ -97,6 +97,22 @@ impl Automation for desktop::windows::WindowsPointer {
         desktop::input::windows_tap(self, point, cancelled)
     }
 }
+#[cfg(target_os = "macos")]
+impl Automation for desktop::macos::MacPointer {
+    fn move_piece(
+        &mut self,
+        start: Point,
+        end: Point,
+        mode: MoveMode,
+        cancelled: &AtomicBool,
+    ) -> Result<(), InputError> {
+        // The Windows sequence (press, intermediate moves, release) suits CoreGraphics too.
+        desktop::input::windows_move(self, start, end, mode, cancelled)
+    }
+    fn tap(&mut self, point: Point, cancelled: &AtomicBool) -> Result<(), InputError> {
+        desktop::input::windows_tap(self, point, cancelled)
+    }
+}
 pub trait Analyzer {
     fn analyze(
         &mut self,

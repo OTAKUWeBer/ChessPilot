@@ -106,10 +106,22 @@ fn compatible(name: &str, os: &str, cpu: &CpuInfo) -> bool {
         }
         "linux" => name.starts_with("stockfish-linux-") || name.starts_with("stockfish-ubuntu-"),
         "android" => name.starts_with("stockfish-android-"),
+        "macos" => name.starts_with("stockfish-macos-"),
         _ => false,
     };
     if !platform {
         return false;
+    }
+    if os == "macos" {
+        // Official macOS releases ship one universal (arm64 + x86-64) executable;
+        // older ones used per-architecture names.
+        let arm = matches!(cpu.architecture.as_str(), "aarch64" | "arm64");
+        return name.contains("universal")
+            || if arm {
+                name.contains("apple-silicon") || name.contains("arm64")
+            } else {
+                name.contains("x86-64") && !name.contains("apple-silicon")
+            };
     }
     let has = |s: &str| cpu.features.contains(s);
     match cpu.architecture.as_str() {
@@ -415,6 +427,37 @@ pub fn validate_binary(bytes: &[u8], os: &str, arch: &str) -> Result<(), String>
         if machine != Some(if arm { 0xaa64 } else { 0x8664 }) {
             return Err("Windows engine architecture mismatch".into());
         }
+    } else if os == "macos" {
+        let wanted = if arm { 0x0100_000c } else { 0x0100_0007 };
+        let read = |at: usize, big: bool| {
+            bytes.get(at..at + 4).map(|b| {
+                let b: [u8; 4] = b.try_into().unwrap();
+                if big {
+                    u32::from_be_bytes(b)
+                } else {
+                    u32::from_le_bytes(b)
+                }
+            })
+        };
+        match bytes.get(..4) {
+            // Thin 64-bit little-endian Mach-O: magic 0xfeedfacf, then the CPU type.
+            Some([0xcf, 0xfa, 0xed, 0xfe]) => {
+                if read(4, false) != Some(wanted) {
+                    return Err("macOS engine architecture mismatch".into());
+                }
+            }
+            // Universal binary: big-endian header listing each architecture slice.
+            Some([0xca, 0xfe, 0xba, 0xbe]) | Some([0xca, 0xfe, 0xba, 0xbf]) => {
+                let stride = if bytes[3] == 0xbf { 32 } else { 20 };
+                let count = read(4, true)
+                    .filter(|&n| n > 0 && n <= 16)
+                    .ok_or("Invalid universal binary header")?;
+                if !(0..count as usize).any(|i| read(8 + i * stride, true) == Some(wanted)) {
+                    return Err("Universal macOS engine lacks this Mac's architecture".into());
+                }
+            }
+            _ => return Err("Downloaded engine is not a macOS executable".into()),
+        }
     } else {
         if bytes.get(..6) != Some(b"\x7fELF\x02\x01") {
             return Err("Downloaded engine is not a 64-bit little-endian ELF".into());
@@ -465,6 +508,13 @@ pub fn ensure_stockfish(
     let parent = dirs.first().ok_or("Missing application directory")?;
     let configured = if cfg!(target_os = "linux") {
         std::env::var_os("CHESSPILOT_ENGINE_HOME").map(PathBuf::from)
+    } else if cfg!(target_os = "macos") {
+        // The signed app bundle stays read-only; the engine lives in Application Support.
+        Some(
+            resources::user_data_directory()
+                .map_err(|e| e.to_string())?
+                .join("engine"),
+        )
     } else {
         None
     };

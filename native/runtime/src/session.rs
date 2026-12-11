@@ -1,5 +1,10 @@
 //! Session ownership behind the Flutter/native boundary. Heavy work stays off Dart's UI isolate.
-#[cfg(any(windows, target_os = "linux", target_os = "android"))]
+#[cfg(any(
+    windows,
+    target_os = "linux",
+    target_os = "macos",
+    target_os = "android"
+))]
 use crate::controller::{MoveOutcome, Progress};
 use crate::{
     controller::KnownPosition,
@@ -23,7 +28,12 @@ use std::{
     },
     thread::{self, JoinHandle},
 };
-#[cfg(any(windows, target_os = "linux", target_os = "android"))]
+#[cfg(any(
+    windows,
+    target_os = "linux",
+    target_os = "macos",
+    target_os = "android"
+))]
 static DESKTOP_INPUT_OWNER: Mutex<()> = Mutex::new(());
 
 struct State {
@@ -121,7 +131,12 @@ fn sync_castling(state: &mut State) {
         }
     }
 }
-#[cfg(any(windows, target_os = "linux", target_os = "android"))]
+#[cfg(any(
+    windows,
+    target_os = "linux",
+    target_os = "macos",
+    target_os = "android"
+))]
 fn confirm(state: &mut State, position: KnownPosition) -> Result<(), String> {
     state.game.update_last_fen_for_color(&position.fen)?;
     state.game.last_fen = position.fen;
@@ -132,7 +147,12 @@ fn confirm(state: &mut State, position: KnownPosition) -> Result<(), String> {
     state.input_in_flight = false;
     Ok(())
 }
-#[cfg(any(windows, target_os = "linux", target_os = "android"))]
+#[cfg(any(
+    windows,
+    target_os = "linux",
+    target_os = "macos",
+    target_os = "android"
+))]
 fn played(state: &mut State, outcome: MoveOutcome) -> Result<(), String> {
     if let Some(position) = outcome.position() {
         confirm(state, position)?;
@@ -168,7 +188,12 @@ fn finish_game(state: &mut State, score: Option<Score>) {
     }
     .into();
 }
-#[cfg(any(windows, target_os = "linux", target_os = "android"))]
+#[cfg(any(
+    windows,
+    target_os = "linux",
+    target_os = "macos",
+    target_os = "android"
+))]
 fn move_failed(state: &mut State, error: &crate::controller::PlayError) {
     use crate::controller::PlayError;
     // EngineService restarts a failed process on the next request; this is not a setup failure.
@@ -493,7 +518,12 @@ impl Session {
         let (model, runtime) = resources::vision_paths(path("model_path")?, path("runtime_path")?)
             .map_err(|e| e.to_string())?;
         let reader = BoardReader::new(OnnxPredictor::load(&model, &runtime)?);
-        #[cfg(any(windows, target_os = "linux", target_os = "android"))]
+        #[cfg(any(
+            windows,
+            target_os = "linux",
+            target_os = "macos",
+            target_os = "android"
+        ))]
         {
             use crate::desktop::Capture;
             let (mut capture, _input) = crate::desktop::open()?;
@@ -530,7 +560,12 @@ impl Session {
     pub fn start_auto(self: &Arc<Self>) -> Result<(), String> {
         self.run_moves(true, None)
     }
-    #[cfg(any(windows, target_os = "linux", target_os = "android"))]
+    #[cfg(any(
+        windows,
+        target_os = "linux",
+        target_os = "macos",
+        target_os = "android"
+    ))]
     fn progress(&self, id: u64, target_depth: u32, progress: Progress) -> Result<(), String> {
         let mut state = lock(&self.state);
         if self.generation.load(Ordering::Acquire) != id {
@@ -571,12 +606,22 @@ impl Session {
         automatic: bool,
         return_target: Option<crate::desktop::return_target::ReturnTarget>,
     ) -> Result<(), String> {
-        #[cfg(not(any(windows, target_os = "linux", target_os = "android")))]
+        #[cfg(not(any(
+            windows,
+            target_os = "linux",
+            target_os = "macos",
+            target_os = "android"
+        )))]
         {
             let _ = (automatic, return_target);
             Err("Native capture/input for this platform is not connected yet".into())
         }
-        #[cfg(any(windows, target_os = "linux", target_os = "android"))]
+        #[cfg(any(
+            windows,
+            target_os = "linux",
+            target_os = "macos",
+            target_os = "android"
+        ))]
         {
             {
                 let state = lock(&self.state);
@@ -743,7 +788,15 @@ impl Session {
     }
 }
 
-#[cfg(all(test, any(windows, target_os = "linux", target_os = "android")))]
+#[cfg(all(
+    test,
+    any(
+        windows,
+        target_os = "linux",
+        target_os = "macos",
+        target_os = "android"
+    )
+))]
 mod tests {
     use super::*;
     use std::time::{Duration, Instant};

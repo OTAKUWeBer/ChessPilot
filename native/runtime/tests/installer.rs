@@ -400,3 +400,63 @@ fn default_startup_installs_in_the_app_folder_and_reuses_it_on_the_next_launch_c
         .join("unrelated-profile/native/stockfish.exe")
         .exists());
 }
+#[test]
+fn macos_universal_release_is_chosen_for_both_mac_architectures() {
+    let assets = [
+        asset("stockfish-linux-x86-64-avx2.tar"),
+        asset("stockfish-macos-universal.tar.gz"),
+        asset("stockfish-windows-x86-64-avx2.zip"),
+    ];
+    for arch in ["aarch64", "x86_64"] {
+        assert_eq!(
+            choose_asset(&assets, "macos", &cpu(arch, &[]))
+                .unwrap()
+                .name,
+            "stockfish-macos-universal.tar.gz"
+        );
+    }
+    let legacy = [
+        asset("stockfish-macos-m1-apple-silicon.tar"),
+        asset("stockfish-macos-x86-64-avx2.tar"),
+    ];
+    assert_eq!(
+        choose_asset(&legacy, "macos", &cpu("aarch64", &[]))
+            .unwrap()
+            .name,
+        "stockfish-macos-m1-apple-silicon.tar"
+    );
+    assert_eq!(
+        choose_asset(&legacy, "macos", &cpu("x86_64", &[]))
+            .unwrap()
+            .name,
+        "stockfish-macos-x86-64-avx2.tar"
+    );
+    assert_eq!(
+        select_member("stockfish/stockfish-macos-universal\n", &assets[1], "macos").unwrap(),
+        "stockfish/stockfish-macos-universal"
+    );
+}
+#[test]
+fn macos_engines_are_checked_as_thin_or_universal_mach_o() {
+    let thin = |cpu: u32| {
+        let mut bytes = vec![0xcf, 0xfa, 0xed, 0xfe];
+        bytes.extend_from_slice(&cpu.to_le_bytes());
+        bytes.resize(64, 0);
+        bytes
+    };
+    assert!(validate_binary(&thin(0x0100_000c), "macos", "aarch64").is_ok());
+    assert!(validate_binary(&thin(0x0100_0007), "macos", "aarch64").is_err());
+    assert!(validate_binary(&thin(0x0100_0007), "macos", "x86_64").is_ok());
+    let mut fat = vec![0xca, 0xfe, 0xba, 0xbe, 0, 0, 0, 2];
+    for cpu in [0x0100_0007u32, 0x0100_000c] {
+        fat.extend_from_slice(&cpu.to_be_bytes());
+        fat.extend_from_slice(&[0; 16]);
+    }
+    assert!(validate_binary(&fat, "macos", "aarch64").is_ok());
+    assert!(validate_binary(&fat, "macos", "x86_64").is_ok());
+    let intel_only = &fat[..28];
+    let mut intel_only = intel_only.to_vec();
+    intel_only[7] = 1;
+    assert!(validate_binary(&intel_only, "macos", "aarch64").is_err());
+    assert!(validate_binary(b"\x7fELF\x02\x01\0\0", "macos", "aarch64").is_err());
+}

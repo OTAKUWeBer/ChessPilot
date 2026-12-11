@@ -33,12 +33,16 @@ class NativeClient {
     if (override != null) return NativeClient(override);
     final name = Platform.isWindows
         ? 'chesspilot_runtime.dll'
+        : Platform.isMacOS
+        ? 'libchesspilot_runtime.dylib'
         : 'libchesspilot_runtime.so';
     if (Platform.isAndroid) return NativeClient(name);
     final executableDirectory = File(Platform.resolvedExecutable).parent;
     for (final file in [
       File('${executableDirectory.path}/$name'),
       File('${executableDirectory.path}/lib/$name'),
+      // ChessPilot.app/Contents/MacOS -> Contents/Frameworks
+      File('${executableDirectory.path}/../Frameworks/$name'),
       File('${Directory.current.path}/../native/target/debug/$name'),
     ]) {
       if (file.existsSync()) return NativeClient(file.absolute.path);
