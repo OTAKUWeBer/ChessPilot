@@ -76,14 +76,14 @@ The macOS app is new and not yet confirmed on a real Mac; see [macOS install not
 
 The same bundled [detection model](assets/models/chess_detection.onnx.sha256) is used on every platform. Stockfish runs on the CPU; GPU acceleration is not enabled.
 
-## What's new in 3.1
+## What's new in 3.2
 
-- **More Android devices:** ARMv7, ARM64, x86-64 and universal APKs, each with matching native libraries and Stockfish engines, including 32-bit ARM support.
-- **Clearer phone setup:** touch-control disclosure, restricted-settings recovery instructions and Help/Exit that stay visible while scrolling.
-- **Installation guidance:** separate steps for Play Protect blocks and Accessibility restrictions, including the missing App info menu case. Google approval is not implied.
-- **Desktop packages:** rebuilt Windows setup/portable and Linux portable/AppImage/DEB/installer packages keep the Rust capture, detection, engine and mouse pipeline.
+- **Maia, a human-like engine:** switch from Stockfish to Maia and pick a rating from under 1100 to 2000+. ChessPilot then plays the moves a person at that level would, while Stockfish blocks outright blunders.
+- **One-time download:** the 42 MB Maia model downloads the first time you choose it, is checked before use, and then works offline. Stockfish-only use downloads nothing.
+- **macOS app (experimental):** one universal app for Apple Silicon and Intel Macs on macOS 11+, tested on GitHub's Mac machines but not yet in real games on a real Mac.
+- **All platforms rebuilt:** Windows, Linux and all four Android packages from the same source.
 
-See the [3.1.0 release notes](docs/releases/3.1.0.md) for download choices, upgrades and limitations.
+See the [3.2.0 release notes](docs/releases/3.2.0.md) for download choices, upgrades and limitations.
 
 ## Demo
 
