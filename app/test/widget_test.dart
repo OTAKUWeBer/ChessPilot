@@ -407,6 +407,34 @@ void main() {
     expect(find.text('Depth: 16'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
+  testWidgets('Auto color waits for the board and Esc returns to the picker', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(380, 520);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final controller = PilotController()..initialize(initializeEngine: false);
+    addTearDown(() async {
+      await controller.close();
+      controller.dispose();
+    });
+    await tester.pumpWidget(ChessPilotApp(controller: controller));
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyA);
+    await tester.pump();
+    expect(controller.state!['auto_color'], true);
+    expect(
+      find.text('Your color is found from the board when you press Play'),
+      findsOneWidget,
+    );
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pump();
+    expect(find.text('Select Your Color:'), findsOneWidget);
+    await tester.tap(find.text('Auto'));
+    await tester.pump();
+    expect(controller.state!['auto_color'], true);
+    expect(tester.takeException(), isNull);
+  });
   testWidgets(
     'Auto can start directly after color selection without a manual Play request',
     (tester) async {

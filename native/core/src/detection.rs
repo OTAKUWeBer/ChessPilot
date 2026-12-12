@@ -87,9 +87,105 @@ pub fn get_fen_from_position(
     Ok(Some(DetectedBoard { geometry, fen }))
 }
 
+/// Whose pieces sit at the bottom of the screen. Chess sites and apps show the board
+/// from the player's side, so this is the player's color. `None` when the board cannot
+/// tell, such as a late endgame with the kings in the middle.
+pub fn bottom_color(boxes: &[Detection]) -> Result<Option<Color>, String> {
+    // Reading as White keeps the rows in screen order: row 0 is the top.
+    let Some(board) = get_fen_from_position(Color::White, boxes)? else {
+        return Ok(None);
+    };
+    let placement = board.fen.split(' ').next().unwrap_or_default();
+    let (mut white, mut black) = ((0.0, 0u32), (0.0, 0u32));
+    for (row, rank) in placement.split('/').enumerate() {
+        for piece in rank.chars().filter(char::is_ascii_alphabetic) {
+            let side = if piece.is_ascii_uppercase() {
+                &mut white
+            } else {
+                &mut black
+            };
+            side.0 += row as f64;
+            side.1 += 1;
+        }
+    }
+    if white.1 < MIN_PIECES_FOR_COLOR || black.1 < MIN_PIECES_FOR_COLOR {
+        return Ok(None);
+    }
+    // Rows the White army sits below the Black one: 6 at the start, 3 to 5 in most
+    // middlegames, near 0 once the pieces mix.
+    let gap = white.0 / f64::from(white.1) - black.0 / f64::from(black.1);
+    Ok(if gap >= MIN_ROW_GAP {
+        Some(Color::White)
+    } else if gap <= -MIN_ROW_GAP {
+        Some(Color::Black)
+    } else {
+        None
+    })
+}
+const MIN_PIECES_FOR_COLOR: u32 = 3;
+const MIN_ROW_GAP: f64 = 2.0;
+
 #[cfg(test)]
 mod tests {
     use super::*;
+    fn boxes(rows: [&str; 8]) -> Vec<Detection> {
+        let mut out = vec![Detection {
+            x: 0.0,
+            y: 0.0,
+            width: 800.0,
+            height: 800.0,
+            confidence: 0.9,
+            class_id: CHESSBOARD_CLASS_ID,
+        }];
+        for (row, text) in rows.iter().enumerate() {
+            for (col, piece) in text.chars().enumerate() {
+                if let Some(class) = CLASS_TO_FEN.iter().position(|&p| p == piece) {
+                    out.push(Detection {
+                        x: col as f64 * 100.0 + 10.0,
+                        y: row as f64 * 100.0 + 10.0,
+                        width: 80.0,
+                        height: 80.0,
+                        confidence: 0.9,
+                        class_id: class as u8,
+                    });
+                }
+            }
+        }
+        out
+    }
+    #[test]
+    fn finds_the_side_at_the_bottom() {
+        let white = boxes([
+            "rnbqkbnr", "pppppppp", "........", "........", "........", "........", "PPPPPPPP",
+            "RNBQKBNR",
+        ]);
+        assert_eq!(bottom_color(&white).unwrap(), Some(Color::White));
+        let black = boxes([
+            "RNBKQBNR", "PPPPPPPP", "........", "........", "........", "........", "pppppppp",
+            "rnbkqbnr",
+        ]);
+        assert_eq!(bottom_color(&black).unwrap(), Some(Color::Black));
+        // A middlegame seen from Black's side.
+        let middlegame = boxes([
+            "..KR...R", "PPP..PPP", "..N.B...", "...P....", "...pn...", "..n..p..", "pp...bpp",
+            "r..q.rk.",
+        ]);
+        assert_eq!(bottom_color(&middlegame).unwrap(), Some(Color::Black));
+    }
+    #[test]
+    fn asks_when_the_board_cannot_tell() {
+        let endgame = boxes([
+            "........", "........", "...k.p..", "..P.....", ".....K..", "........", "........",
+            "........",
+        ]);
+        assert_eq!(bottom_color(&endgame).unwrap(), None);
+        let mixed = boxes([
+            "........", "..r..K..", ".p...P..", "...N.p..", "..P.n...", ".k...R..", "........",
+            "........",
+        ]);
+        assert_eq!(bottom_color(&mixed).unwrap(), None);
+        assert_eq!(bottom_color(&[]).unwrap(), None);
+    }
     #[test]
     fn kings_orientation_confidence_and_missing_board() {
         let detection = |x, y, width, height, class_id| Detection {

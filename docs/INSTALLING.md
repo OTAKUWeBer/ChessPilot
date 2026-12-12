@@ -149,7 +149,7 @@ All require Android 7 / API 24 or newer. Flutter release builds do not support 3
 2. Open ChessPilot and choose your color. Enable **ChessPilot touch control** in Android Accessibility when prompted; this lets the app tap and drag pieces.
 3. Choose **Share entire display** and approve Android's screen-sharing consent. Sharing only one app can prevent the detector/input coordinates from matching the display.
 4. Allow notifications when requested so running controls, Stop and Exit remain accessible. No separate general draw-over-other-apps permission is needed for the accessibility overlay.
-5. Switch to the board. Tap the movable logo bubble to expand Play / Auto / Stop / Exit. Drag the bubble or panel header away from the board. While busy, tapping the collapsed Stop icon pauses moves.
+5. Switch to the board. Tap the movable logo bubble to expand Play / Auto / Stop / Exit. The small button at the top right shows your color (W, B or Auto); tap it between moves to switch Auto → White → Black without opening the app. Drag the bubble or panel header away from the board. While busy, tapping the collapsed Stop icon pauses moves.
 
 Opening the dashboard or dragging the controls pauses automation. **Stop** pauses moves; **Exit** also ends sharing and closes the engine. After capture loss, screen lock or display changes, reconnect screen sharing rather than expecting old permission tokens to be reused.
 
@@ -199,7 +199,7 @@ ChessPilot's release manifest requests foreground screen sharing and notificatio
 
 ## First game
 
-Keep the whole 2D board visible and clear of the app/overlay. Choose the side you are playing, set applicable castling rights, select Click or Drag, and start **Play Next Move** or **Auto on your turn**. Use **Stop** to pause and **New game** after checkmate/stalemate. Castling rights update after confirmed moves; a screenshot cannot reveal moves made before tracking started.
+Keep the whole 2D board visible and clear of the app/overlay. Choose the side you are playing, or **Auto** to let ChessPilot find it on Play. Auto takes the side at the bottom of the board as yours, which is how chess sites show the board by default; if you flipped the board, choose your color by hand. Early in a game it always works; in a late endgame with the pieces mixed it may ask you to pick. Then set applicable castling rights, select Click or Drag, and start **Play Next Move** or **Auto on your turn**. Use **Stop** to pause and **New game** after checkmate/stalemate; with Auto, New game finds your color again. Castling rights update after confirmed moves; a screenshot cannot reveal moves made before tracking started.
 
 The model is included on every platform. Desktop downloads Stockfish only when absent; Android packages its engine/network. Capture, detection and analysis work locally after setup.
 

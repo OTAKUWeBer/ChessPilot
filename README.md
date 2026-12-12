@@ -122,7 +122,7 @@ Windows installers are currently unsigned, the macOS app is ad-hoc signed but no
 1. Launch the Linux one-file app, install the app package, or keep the entire portable desktop bundle together.
 2. Finish engine setup. On Android, enable touch control and agree to share the entire display; notification controls give you Stop and Exit.
 3. Open an unobstructed 2D chessboard and move the app or overlay away from it.
-4. Choose your color, any castling rights that apply, and Click/Drag mode. Press **Play Next Move**, or **Auto** on your turn. **Play Next Move** plays one move and stops; if your opponent hasn't moved yet, it tells you so instead of waiting. **Auto** waits for each reply and keeps playing.
+4. Choose **Auto**, **White** or **Black**. With **Auto**, ChessPilot takes the side at the bottom of the board as yours when you press Play, which helps in online games where you don't know your color in advance; **New game** finds it again. Then set any castling rights that apply, and Click/Drag mode. Press **Play Next Move**, or **Auto** on your turn. **Play Next Move** plays one move and stops; if your opponent hasn't moved yet, it tells you so instead of waiting. **Auto** waits for each reply and keeps playing.
 5. Press **Stop** to pause. Android **Exit** also closes the engine and ends capture. Choose **New game** after a finished game.
 
 A screenshot cannot show earlier castling or en-passant history, so start on your turn with the right castling rights. After the first verified position, legal moves keep that information up to date. Uncertain input is never blindly repeated.
@@ -136,7 +136,7 @@ A screenshot cannot show earlier castling or en-passant history, so start on you
 
 | Key | Action | Key | Action |
 | :-: | --- | :-: | --- |
-| <kbd>W</kbd> / <kbd>B</kbd> | Play as White / Black | <kbd>K</kbd> / <kbd>Q</kbd> | Kingside / queenside castling |
+| <kbd>W</kbd> / <kbd>B</kbd> | Play as White / Black (<kbd>A</kbd> on the color screen: Auto color) | <kbd>K</kbd> / <kbd>Q</kbd> | Kingside / queenside castling |
 | <kbd>P</kbd> | Play next move | <kbd>←</kbd> / <kbd>→</kbd> | Engine depth |
 | <kbd>A</kbd> | Auto | <kbd>Esc</kbd> | Stop / change color |
 | <kbd>D</kbd> / <kbd>C</kbd> | Drag / Click mode (before choosing a color) | <kbd>↑</kbd> / <kbd>↓</kbd> | Screenshot delay (before choosing a color) |

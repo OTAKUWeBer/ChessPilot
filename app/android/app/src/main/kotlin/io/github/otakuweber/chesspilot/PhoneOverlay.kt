@@ -44,6 +44,7 @@ class PhoneOverlay(private val service: AccessibilityService) {
     }
     private val stopIcon by lazy {service.getDrawable(R.drawable.ic_overlay_stop)}
     private var identity: TextView? = null
+    private var side: Button? = null
     private var title: TextView? = null
     private var play: Button? = null
     private var auto: Button? = null
@@ -196,7 +197,7 @@ class PhoneOverlay(private val service: AccessibilityService) {
         catch(error: Exception) {PilotRuntime.platformError="Cannot open dashboard: ${error.message}"}
     }
     private fun render() {
-        root.removeAllViews();bubble=null;identity=null;title=null;play=null;auto=null;stop=null
+        root.removeAllViews();bubble=null;identity=null;side=null;title=null;play=null;auto=null;stop=null
         (root.background as GradientDrawable).cornerRadius=dp(if(expanded)16 else 24).toFloat()
         if (expanded) renderPanel() else renderBubble()
         update(state)
@@ -243,6 +244,9 @@ class PhoneOverlay(private val service: AccessibilityService) {
             addView(status,LinearLayout.LayoutParams(-1,-2))
         }
         header.addView(information,LinearLayout.LayoutParams(0,-2,1f))
+        // Same row as the text, so the panel does not grow over the board.
+        side=button("W/B","Your color") {nextColor()}.apply {textSize=12f}
+        header.addView(side,LinearLayout.LayoutParams(dp(44),dp(40)).apply {gravity=Gravity.CENTER_VERTICAL})
         header.addView(button("−","Collapse controls") {toggle()}.apply {
             textSize=22f;setTypeface(null,Typeface.NORMAL);backgroundTintList=ColorStateList.valueOf(Color.TRANSPARENT)
         },LinearLayout.LayoutParams(dp(48),dp(48)))
@@ -276,11 +280,36 @@ class PhoneOverlay(private val service: AccessibilityService) {
         state=snapshot
         val busy=state.optBoolean("busy")
         updateBubble(busy)
-        val color=when(state.optString("color")){"w"->"White";"b"->"Black";else->"Choose color"}
-        identity?.text=if(state.optString("engine")=="maia")"$color · Maia ${state.optInt("rating",1500)}" else "$color · Depth ${state.optInt("depth",10)}"
+        identity?.text=if(state.optString("engine")=="maia")"Maia ${state.optInt("rating",1500)}" else "Depth ${state.optInt("depth",10)}"
+        updateSide(busy)
         title?.text=statusText(busy)
         title?.setTextColor(if(!state.isNull("error"))Color.rgb(255,180,171) else Color.rgb(171,192,177))
         updateControls(busy)
+    }
+    private fun hasColor() = state.optString("color") in listOf("w","b") || state.optBoolean("auto_color")
+    /** Auto (found from the board), then White, then Black. */
+    private fun nextColor() {
+        val next=when {
+            state.optBoolean("auto_color") -> "w"
+            state.optString("color")=="w" -> "b"
+            else -> "auto"
+        }
+        command("configure",JSONObject().put("color",next))
+    }
+    private fun updateSide(busy: Boolean) {
+        val color=state.optString("color").takeIf {it in listOf("w","b")}
+        val automatic=state.optBoolean("auto_color")
+        side?.apply {
+            text=when(color){"w"->"W";"b"->"B";else->if(automatic)"Auto" else "W/B"}
+            // White and Black look like the pieces; Auto keeps the green of the other buttons.
+            val (fill,ink)=when(color){"w"->Color.rgb(236,236,228) to Color.rgb(30,30,30);"b"->Color.rgb(20,20,20) to Color.WHITE;else->Color.rgb(54,73,59) to Color.WHITE}
+            backgroundTintList=buttonTint(fill)
+            setTextColor(ColorStateList(arrayOf(intArrayOf(-android.R.attr.state_enabled),intArrayOf()),intArrayOf(Color.rgb(117,128,121),ink)))
+            // Changing sides mid-move would stop it, so only between moves.
+            isEnabled=!busy && !state.optBoolean("auto_mode")
+            val name=when(color){"w"->"White";"b"->"Black";else->"not chosen"}
+            contentDescription="Your color: $name${if(automatic)", found from the board" else ""}. Tap to change"
+        }
     }
     private fun updateBubble(busy: Boolean) {
         bubble?.apply {
@@ -297,14 +326,14 @@ class PhoneOverlay(private val service: AccessibilityService) {
         state.optString("operation")=="auto"->if(state.optString("status").startsWith("Waiting"))"Waiting" else "Auto running"
         busy->"Working"
         !state.isNull("error")->"Open app for details"
-        state.optString("color") !in listOf("w","b")->"Choose color in app"
+        !hasColor()->"Pick a color"
         !state.optBoolean("automation_ready")->"Restart screen sharing"
         state.optString("status")=="Stopped"->"Stopped"
         state.optString("status").startsWith("Your opponent hasn't moved")->"Opponent to move"
         else->"Ready"
     }
     private fun updateControls(busy: Boolean) {
-        val ready=!busy && state.isNull("game_result") && state.optBoolean("engine_ready") && state.optBoolean("automation_ready") && state.optString("color") in listOf("w","b")
+        val ready=!busy && state.isNull("game_result") && state.optBoolean("engine_ready") && state.optBoolean("automation_ready") && hasColor()
         play?.isEnabled=ready && !state.optBoolean("auto_mode")
         auto?.isEnabled=state.optBoolean("auto_mode") || ready && state.optBoolean("auto_available")
         auto?.isActivated=state.optBoolean("auto_mode")
