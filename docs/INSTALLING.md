@@ -208,6 +208,28 @@ The model is included on every platform. Desktop downloads Stockfish only when a
 
 Android asks for no new permission prompt, but the app now declares internet access, used only for this download. If the download fails, check your connection and tap **Try again**. Engine tuning and defaults are in [ENGINE_CONFIG.md](ENGINE_CONFIG.md).
 
+## Updating
+
+From version 3.2.1 on, ChessPilot checks GitHub for a newer release a few seconds after it starts. When there is one, a pop-up says what kind of update it is (bug fixes, new features or a major update) and what changed. Nothing happens until you choose **Update now**:
+
+| Installed as | What Update now does |
+| --- | --- |
+| Windows installer | Runs the new setup quietly; ChessPilot closes, updates and reopens. |
+| Windows portable | Unzips the new version over the same folder after ChessPilot closes, then reopens it. |
+| Mac | Replaces ChessPilot.app with the one from the new DMG after ChessPilot closes, then reopens it. The app's folder must be writable. |
+| Linux AppImage | Replaces the AppImage file and reopens it. |
+| Debian package | Installs the new package; your system asks for your password. |
+| Linux optional installer | Runs the new installer, then reopens ChessPilot. |
+| Linux one-file portable | Opens the download page; this file cannot find where it was started from. |
+| Android | Downloads the APK for your phone's processor and opens Android's install screen. The first time, Android asks you to allow ChessPilot to install updates. |
+
+Safety:
+
+- ChessPilot only reads this project's own GitHub release list. It never downloads from anywhere else and sends no personal data.
+- Every download is checked against the SHA-256 checksum GitHub publishes for that file. A file that doesn't match is deleted, and nothing is installed.
+- Choosing **Later** changes nothing. If an update fails, the installed version is kept and you can download the update yourself.
+- The pop-up never appears during a move or while Auto is on; a small notice appears instead.
+
 ## If setup fails
 
 - **Engine setup:** confirm the desktop app folder (or user-data folder for Linux portable/AppImage/DEB) is writable and first-launch downloads have internet access, or supply a compatible offline engine.

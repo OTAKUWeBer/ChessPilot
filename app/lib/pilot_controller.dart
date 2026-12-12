@@ -262,6 +262,57 @@ class PilotController extends ChangeNotifier {
     );
   }
 
+  /// How this copy was installed, the phone's CPU type, and where to download updates.
+  Future<({String kind, String abi, Directory folder})> updateTarget() async {
+    if (android != null) {
+      final device = await android!.updateDevice();
+      return (
+        kind: 'android',
+        abi: device['abi'] as String,
+        folder: Directory(device['dir'] as String),
+      );
+    }
+    final path = _client?.path ?? NativeClient.discover().path;
+    final reply = await Isolate.run(
+      () => NativeClient(path).request({'command': 'update_kind'}),
+    );
+    return (
+      kind: reply['kind'] as String,
+      abi: '',
+      folder: Directory(
+        '${Directory.systemTemp.path}${Platform.pathSeparator}chesspilot-updates',
+      ),
+    );
+  }
+
+  /// Checks the file's SHA-256 and starts installing it. Desktop: ChessPilot must quit
+  /// next so the installer can replace it. Android: returns `permission` or `installer`.
+  Future<String> installUpdate(File file, String sha256) async {
+    if (android != null) return android!.installApk(file.path, sha256);
+    final path = _client?.path ?? NativeClient.discover().path;
+    await Isolate.run(
+      () => NativeClient(path).request({
+        'command': 'apply_update',
+        'path': file.path,
+        'sha256': sha256,
+      }),
+    );
+    return 'started';
+  }
+
+  Future<void> openReleasePage(String url) async {
+    if (android != null) {
+      await android!.openUrl(url);
+      return;
+    }
+    final path = _client?.path ?? NativeClient.discover().path;
+    await Isolate.run(
+      () => NativeClient(
+        path,
+      ).request({'command': 'open_release_page', 'url': url}),
+    );
+  }
+
   Future<void> openLogs() async {
     if (android != null) {
       await android!.action('shareLogs');

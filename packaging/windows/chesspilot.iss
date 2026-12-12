@@ -58,3 +58,5 @@ Name: "{autodesktop}\ChessPilot"; Filename: "{app}\chesspilot.exe"; WorkingDir: 
 
 [Run]
 Filename: "{app}\chesspilot.exe"; Description: "Launch {#AppName}"; WorkingDir: "{app}"; Flags: nowait postinstall skipifsilent
+; In-app updates run this setup silently; reopen ChessPilot afterwards.
+Filename: "{app}\chesspilot.exe"; WorkingDir: "{app}"; Flags: nowait; Check: WizardSilent

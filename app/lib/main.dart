@@ -5,6 +5,8 @@ import 'dart:io' show Platform;
 import 'pilot_controller.dart';
 import 'diagnostics.dart';
 import 'desktop_platform.dart';
+import 'update_check.dart';
+import 'update_dialog.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -80,6 +82,44 @@ class _PilotControlsState extends State<PilotControls> {
   bool? setupWindow;
   int? setupHeight;
   final setupKey = GlobalKey();
+  UpdateInfo? update;
+  bool updateDismissed = false;
+
+  /// "Later" closes the pop-up; the small notice stays so the update is one tap away.
+  void showUpdate(UpdateInfo info) => showDialog<void>(
+    context: context,
+    barrierDismissible: false,
+    builder: (_) => UpdateDialog(controller: controller, update: info),
+  );
+
+  Widget _updateNotice(UpdateInfo info) => Container(
+    padding: const EdgeInsets.fromLTRB(12, 8, 4, 8),
+    decoration: BoxDecoration(
+      color: const Color(0xff81c784).withValues(alpha: 0.08),
+      border: Border.all(color: const Color(0xff81c784).withValues(alpha: 0.3)),
+      borderRadius: BorderRadius.circular(6),
+    ),
+    child: Row(
+      children: [
+        Expanded(
+          child: Text(
+            'ChessPilot ${info.version} is available.',
+            style: const TextStyle(fontSize: 13),
+          ),
+        ),
+        TextButton(
+          onPressed: () => showUpdate(info),
+          child: const Text('Update'),
+        ),
+        IconButton(
+          tooltip: 'Not now',
+          iconSize: 18,
+          onPressed: () => setState(() => updateDismissed = true),
+          icon: const Icon(Icons.close),
+        ),
+      ],
+    ),
+  );
 
   Future<void> play() async {
     if (!canPlay || requestingPlay) return;
@@ -184,6 +224,21 @@ class _PilotControlsState extends State<PilotControls> {
     controller = widget.controller ?? PilotController();
     controller.addListener(refresh);
     controller.initialize();
+    // Tests never reach the network.
+    if (widget.controller == null &&
+        !Platform.environment.containsKey('FLUTTER_TEST')) {
+      // Wait a moment so the check never slows down startup.
+      Future.delayed(const Duration(seconds: 5), checkForUpdate).then((found) {
+        if (mounted && found != null) {
+          setState(() => update = found);
+          // Never interrupt a move or Auto; the small notice is enough then.
+          final idle =
+              controller.state?['busy'] != true &&
+              controller.state?['auto_mode'] != true;
+          if (idle) showUpdate(found);
+        }
+      });
+    }
     lifecycle = AppLifecycleListener(
       onExitRequested: () async {
         if (controller.isAndroid) return AppExitResponse.exit;
@@ -1057,6 +1112,11 @@ class _PilotControlsState extends State<PilotControls> {
                   children: [
                     if (!_compactSetup && !controller.isAndroid) ...[
                       _header(),
+                      const SizedBox(height: 12),
+                    ],
+                    if (update case final info?
+                        when !updateDismissed && !_compactSetup) ...[
+                      _updateNotice(info),
                       const SizedBox(height: 12),
                     ],
                     if (_showSetup) ...[_setup(), const SizedBox(height: 12)],

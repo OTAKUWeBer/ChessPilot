@@ -85,6 +85,7 @@ The same bundled [detection model](assets/models/chess_detection.onnx.sha256) is
 - **One-time download:** the 42 MB Maia model downloads the first time you choose it, is checked before use, and then works offline. Stockfish-only use downloads nothing.
 - **macOS app (experimental):** one universal app for Apple Silicon and Intel Macs on macOS 11+, tested on GitHub's Mac machines but not yet in real games on a real Mac.
 - **All platforms rebuilt:** Windows, Linux and all four Android packages from the same source.
+- **In-app updates (from 3.2.1):** ChessPilot tells you when a new version is out and can install it for you after checking the download. See [Updating](docs/INSTALLING.md#updating).
 
 See the [3.2.0 release notes](docs/releases/3.2.0.md) for download choices, upgrades and limitations.
 

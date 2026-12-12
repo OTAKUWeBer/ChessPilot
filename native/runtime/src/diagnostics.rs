@@ -443,10 +443,28 @@ pub fn open_folder() -> Result<(), String> {
         .directory
         .clone()
         .ok_or("No writable log directory")?;
+    open_external(path.as_os_str()).map_err(|e| format!("Could not open log folder: {e}"))
+}
+/// The only pages ChessPilot opens for an update.
+pub const RELEASE_PAGE_PREFIX: &str = "https://github.com/OTAKUWeBer/ChessPilot/releases/";
+/// Opens a release page of this project in the default browser; any other address is refused.
+pub fn open_release_page(url: &str) -> Result<(), String> {
+    let safe = url.starts_with(RELEASE_PAGE_PREFIX)
+        && url.len() < 300
+        && url
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b"/:.-_".contains(&b));
+    if !safe {
+        return Err("Refusing to open an address that is not a ChessPilot release page".into());
+    }
+    open_external(std::ffi::OsStr::new(url))
+}
+/// Opens a folder or https address with the system's default handler.
+fn open_external(target: &std::ffi::OsStr) -> Result<(), String> {
     #[cfg(windows)]
     {
         use std::os::windows::ffi::OsStrExt;
-        let path: Vec<_> = path.as_os_str().encode_wide().chain([0]).collect();
+        let path: Vec<_> = target.encode_wide().chain([0]).collect();
         let verb: Vec<_> = "open\0".encode_utf16().collect();
         let result = unsafe {
             windows_sys::Win32::UI::Shell::ShellExecuteW(
@@ -459,7 +477,7 @@ pub fn open_folder() -> Result<(), String> {
             )
         } as isize;
         if result <= 32 {
-            return Err(format!("File manager could not open logs (code {result})"));
+            return Err(format!("the system could not open it (code {result})"));
         }
         Ok(())
     }
@@ -472,14 +490,14 @@ pub fn open_folder() -> Result<(), String> {
             "xdg-open"
         };
         let mut child = Command::new(opener)
-            .arg(&path)
+            .arg(target)
             .stdin(Stdio::null())
             .stdout(Stdio::null())
             .stderr(Stdio::null())
             .spawn()
-            .map_err(|e| format!("Could not open log folder: {e}"))?;
+            .map_err(|e| e.to_string())?;
         thread::Builder::new()
-            .name("log-folder".into())
+            .name("open-external".into())
             .spawn(move || {
                 let _ = child.wait();
             })
@@ -488,7 +506,7 @@ pub fn open_folder() -> Result<(), String> {
     }
     #[cfg(not(any(windows, target_os = "linux", target_os = "macos")))]
     {
-        let _ = path;
-        Err("Use Share recent logs on Android".into())
+        let _ = target;
+        Err("Not available on this platform".into())
     }
 }
