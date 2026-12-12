@@ -277,7 +277,7 @@ class PhoneOverlay(private val service: AccessibilityService) {
         val busy=state.optBoolean("busy")
         updateBubble(busy)
         val color=when(state.optString("color")){"w"->"White";"b"->"Black";else->"Choose color"}
-        identity?.text="$color · ${state.optInt("depth",10)}"
+        identity?.text=if(state.optString("engine")=="maia")"$color · Maia ${state.optInt("rating",1500)}" else "$color · Depth ${state.optInt("depth",10)}"
         title?.text=statusText(busy)
         title?.setTextColor(if(!state.isNull("error"))Color.rgb(255,180,171) else Color.rgb(171,192,177))
         updateControls(busy)
@@ -300,6 +300,7 @@ class PhoneOverlay(private val service: AccessibilityService) {
         state.optString("color") !in listOf("w","b")->"Choose color in app"
         !state.optBoolean("automation_ready")->"Restart screen sharing"
         state.optString("status")=="Stopped"->"Stopped"
+        state.optString("status").startsWith("Your opponent hasn't moved")->"Opponent to move"
         else->"Ready"
     }
     private fun updateControls(busy: Boolean) {

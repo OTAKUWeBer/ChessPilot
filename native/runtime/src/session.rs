@@ -57,7 +57,6 @@ struct State {
     human_ready: bool,
     human_missing: bool,
     human_path: Option<PathBuf>,
-    human_note: Option<String>,
 }
 impl Default for State {
     fn default() -> Self {
@@ -82,7 +81,6 @@ impl Default for State {
             human_ready: false,
             human_missing: false,
             human_path: None,
-            human_note: None,
         }
     }
 }
@@ -239,8 +237,22 @@ impl Session {
             "download":s.download,
             "engine":if s.human {"maia"} else {"stockfish"},"rating":s.rating,
             "human":{"ready":s.human_ready,"missing":s.human_missing,"path":s.human_path.as_ref().map(|p|p.to_string_lossy()),
-                "url":crate::maia::MODEL_URL,"sha256":crate::maia::MODEL_SHA256,"size":crate::maia::MODEL_SIZE,"note":s.human_note},
+                "url":crate::maia::MODEL_URL,"sha256":crate::maia::MODEL_SHA256,"size":crate::maia::MODEL_SIZE},
             "analysis":s.analysis.as_ref().map(|a|json!({"best_move":a.best_move,"updated_fen":a.updated_fen,"depth":a.depth,"score":score(a.score),"stopped":a.stopped}))})
+    }
+    /// Maia's model takes roughly 100-200 MB; free it while Stockfish is selected. Switching
+    /// back reloads it from disk in well under a second, with no download.
+    fn unload_unused_maia(&self, state: &mut State) {
+        if state.human {
+            return;
+        }
+        // try_lock: a running move holds the model; the operation's end retries.
+        if let Ok(mut model) = self.maia.try_lock() {
+            if model.take().is_some() {
+                log::info!(target:"maia", "Freed Maia while Stockfish is selected");
+            }
+            state.human_ready = false;
+        }
     }
     pub fn configure(&self, args: &Value) -> Result<(), String> {
         let mut s = lock(&self.state);
@@ -331,11 +343,9 @@ impl Session {
             s.confirmed_source = None;
         }
         s.settings = settings;
-        if human != s.human || rating != s.rating {
-            s.human_note = None;
-        }
         s.human = human;
         s.rating = rating;
+        self.unload_unused_maia(&mut s);
         s.error = None;
         s.game.color_indicator = color;
         sync_castling(&mut s);
@@ -411,6 +421,9 @@ impl Session {
                     std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| task(&session, id)))
                         .unwrap_or_else(|_| Err("Native operation panicked".into()));
                 let mut state = lock(&session.state);
+                // A switch to Stockfish during this operation could not free Maia while
+                // the operation held it; free it now.
+                session.unload_unused_maia(&mut state);
                 if session.generation.load(Ordering::Acquire) == id {
                     if let Err(error) = result {
                         log::error!(target:"session","{operation} generation {id} failed: {error}");
@@ -702,7 +715,12 @@ impl Session {
                 state.status = "Playing move...".into();
             }
             Progress::Analysis(depth, score) => {
-                state.status = format!("Processing... Depth {depth}/{target_depth}");
+                // In Maia mode the depth belongs to Stockfish's quick check, not the choice.
+                state.status = if state.human {
+                    "Maia is choosing a move...".into()
+                } else {
+                    format!("Processing... Depth {depth}/{target_depth}")
+                };
                 state.analysis = Some(Analysis {
                     best_move: None,
                     updated_fen: None,
@@ -808,12 +826,9 @@ impl Session {
                     };
                     let engine = engine.as_mut().ok_or("Engine is unavailable")?;
                     let mut maia = lock(&session.maia);
-                    let mut report = |note: String| {
-                        let mut state = lock(&session.state);
-                        if session.generation.load(Ordering::Acquire) == id {
-                            state.human_note = Some(note);
-                        }
-                    };
+                    // Maia's top choices go to the log for troubleshooting; the UI shows
+                    // only the move that was played.
+                    let mut report = |note: String| log::info!(target:"maia", "{note}");
                     let mut human_player;
                     let mut engine = if human {
                         human_player = crate::human::HumanPlayer {
@@ -875,6 +890,11 @@ impl Session {
                     match result {
                         Ok(Some(outcome)) => played(&mut state, outcome),
                         Ok(None) => Ok(()),
+                        // Not a failure: tell the user and keep the game history.
+                        Err(error @ crate::controller::PlayError::OpponentToMove) => {
+                            state.status = error.to_string();
+                            Ok(())
+                        }
                         Err(error) => {
                             move_failed(&mut state, &error);
                             Err(error.to_string())

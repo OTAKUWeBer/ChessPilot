@@ -345,7 +345,30 @@ pub fn install_downloaded(path: &Path) -> Result<bool, String> {
     }
     Ok(installed)
 }
+/// The file last checked against MODEL_SHA256 in this process, with its size and
+/// modification time. Reloading an unchanged file skips the 42 MB hash; any change to
+/// the file (size or time) makes it hash again.
+static VERIFIED: std::sync::Mutex<Option<(PathBuf, u64, std::time::SystemTime)>> =
+    std::sync::Mutex::new(None);
+fn fingerprint(path: &Path) -> Option<(PathBuf, u64, std::time::SystemTime)> {
+    let metadata = fs::metadata(path).ok()?;
+    Some((
+        path.to_path_buf(),
+        metadata.len(),
+        metadata.modified().ok()?,
+    ))
+}
 fn install_verified(path: &Path) -> Result<bool, String> {
+    let known = fingerprint(path);
+    if known.is_some() && *VERIFIED.lock().unwrap_or_else(|e| e.into_inner()) == known {
+        return Ok(true);
+    }
+    let installed = check_and_install(path)?;
+    *VERIFIED.lock().unwrap_or_else(|e| e.into_inner()) =
+        if installed { fingerprint(path) } else { None };
+    Ok(installed)
+}
+fn check_and_install(path: &Path) -> Result<bool, String> {
     let verified = |p: &Path| -> Result<bool, String> {
         if fs::metadata(p).map(|m| m.len()).unwrap_or(0) != MODEL_SIZE {
             return Ok(false);
