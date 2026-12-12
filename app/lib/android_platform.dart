@@ -16,9 +16,4 @@ class AndroidPlatform {
       Map<String, dynamic>.from(
         (await channel.invokeMapMethod<String, dynamic>('updateDevice'))!,
       );
-
-  /// Checks the APK and opens Android's installer. Returns `permission` when the user
-  /// must first allow ChessPilot to install updates.
-  Future<String> installApk(String path, String sha256) async => (await channel
-      .invokeMethod<String>('installApk', {'path': path, 'sha256': sha256}))!;
 }

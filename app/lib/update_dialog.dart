@@ -20,7 +20,7 @@ class UpdateDialog extends StatefulWidget {
   State<UpdateDialog> createState() => _UpdateDialogState();
 }
 
-enum _Stage { ready, downloading, installing, permission, failed }
+enum _Stage { ready, downloading, installing, failed }
 
 class _UpdateDialogState extends State<UpdateDialog> {
   _Stage stage = _Stage.ready;
@@ -48,6 +48,13 @@ class _UpdateDialogState extends State<UpdateDialog> {
         if (mounted) Navigator.of(context).pop();
         return;
       }
+      if (widget.controller.isAndroid) {
+        // The browser downloads the APK over HTTPS from GitHub; tapping it installs the
+        // update over this app. See MainActivity for why ChessPilot doesn't install it.
+        await widget.controller.openReleasePage(asset!.url);
+        if (mounted) Navigator.of(context).pop();
+        return;
+      }
       final file = downloaded != null && await downloaded!.exists()
           ? downloaded!
           : await downloadUpdate(
@@ -61,22 +68,14 @@ class _UpdateDialogState extends State<UpdateDialog> {
       downloaded = file;
       if (!mounted) return;
       setState(() => stage = _Stage.installing);
-      final result = await widget.controller.installUpdate(file, asset!.sha256);
-      if (!mounted) return;
-      if (result == 'permission') {
-        setState(() => stage = _Stage.permission);
-      } else if (result == 'installer') {
-        // Android shows its own install screen from here.
-        Navigator.of(context).pop();
-      } else {
-        // The installer waits for ChessPilot to close, then reopens the new version.
-        // Never wait forever: the installer is already waiting for ChessPilot to exit.
-        await widget.controller
-            .close()
-            .timeout(const Duration(seconds: 5))
-            .catchError((Object _) {});
-        exit(0);
-      }
+      await widget.controller.installUpdate(file, asset!.sha256);
+      // The installer waits for ChessPilot to close, then reopens the new version.
+      // Never wait forever: the installer is already waiting for ChessPilot to exit.
+      await widget.controller
+          .close()
+          .timeout(const Duration(seconds: 5))
+          .catchError((Object _) {});
+      exit(0);
     } on UpdateCancelled {
       if (mounted) setState(() => stage = _Stage.ready);
     } catch (error) {
@@ -121,7 +120,7 @@ class _UpdateDialogState extends State<UpdateDialog> {
                 _Stage.ready => [
                   Text(
                     widget.controller.isAndroid
-                        ? 'The update is downloaded and checked, then Android asks you to confirm the install.'
+                        ? 'Your browser downloads the update for this phone. Tap the finished download to install it over ChessPilot; your settings stay.'
                         : Platform.isMacOS
                         // An ad-hoc signed app is a new app to macOS after each update.
                         ? 'The update is downloaded and checked, then ChessPilot closes, updates and opens again.\n\nmacOS then asks again for Screen Recording and Accessibility. If ChessPilot is already listed there, remove it with the minus button and add it again.'
@@ -143,12 +142,6 @@ class _UpdateDialogState extends State<UpdateDialog> {
                   const SizedBox(height: 6),
                   const Text(
                     'Checking the download and starting the update…',
-                    style: TextStyle(fontSize: 12),
-                  ),
-                ],
-                _Stage.permission => [
-                  const Text(
-                    'Android needs your OK once: turn on "Allow from this source" for ChessPilot, come back, and tap Install.',
                     style: TextStyle(fontSize: 12),
                   ),
                 ],
@@ -190,12 +183,7 @@ class _UpdateDialogState extends State<UpdateDialog> {
               onPressed: () => Navigator.of(context).pop(),
               child: const Text('Later'),
             ),
-            FilledButton(
-              onPressed: start,
-              child: Text(
-                stage == _Stage.permission ? 'Install' : 'Update now',
-              ),
-            ),
+            FilledButton(onPressed: start, child: const Text('Update now')),
           ],
         },
       ),

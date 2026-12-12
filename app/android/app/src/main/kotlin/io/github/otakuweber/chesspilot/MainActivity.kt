@@ -47,7 +47,6 @@ class MainActivity : FlutterActivity() {
                         result.success(null)
                     }
                     "updateDevice" -> result.success(updateDevice())
-                    "installApk" -> installApk(call.arguments as Map<*,*>, result)
                     "openUrl" -> {
                         openReleasePage(call.arguments as? String)
                         result.success(null)
@@ -88,57 +87,15 @@ class MainActivity : FlutterActivity() {
             } catch (error: Exception) { result.error("android_setup", error.message, null) }
         }
     }
-    // In-app updates. Android always shows its own install screen; nothing installs silently.
-    private fun updateFolder() = java.io.File(cacheDir,"updates").apply{mkdirs()}
-    private fun updateDevice() = mapOf("abi" to Build.SUPPORTED_ABIS.firstOrNull().orEmpty(),"dir" to updateFolder().path)
-    /** Only this project's release pages; the update notice is the only caller. */
+    // In-app updates: the APK opens in the browser, which downloads it and hands it to
+    // Android's installer. ChessPilot asks for no install permission: Accessibility plus
+    // "install other apps" is a pattern Play Protect treats as dangerous.
+    private fun updateDevice() = mapOf("abi" to Build.SUPPORTED_ABIS.firstOrNull().orEmpty(),"dir" to java.io.File(cacheDir,"updates").path)
+    /** Only this project's release pages and downloads; the update pop-up is the only caller. */
     private fun openReleasePage(url: String?) {
         check(url!=null && url.startsWith("https://github.com/OTAKUWeBer/ChessPilot/releases/") && url.length<300 &&
             url.all{it.isLetterOrDigit() && it.code<128 || it in "/:.-_"}) {"Refusing to open that address"}
         startActivity(Intent(Intent.ACTION_VIEW,Uri.parse(url)).addCategory(Intent.CATEGORY_BROWSABLE))
-    }
-    private fun sha256(file: java.io.File): String {
-        val digest=java.security.MessageDigest.getInstance("SHA-256")
-        file.inputStream().use { input ->
-            val buffer=ByteArray(1 shl 16)
-            var read=input.read(buffer)
-            while (read>=0) {
-                digest.update(buffer,0,read)
-                read=input.read(buffer)
-            }
-        }
-        return digest.digest().joinToString(""){"%02x".format(it)}
-    }
-    /** Checks the APK against GitHub's published SHA-256, then opens Android's installer. */
-    private fun installApk(args: Map<*,*>, result: MethodChannel.Result) {
-        val file=java.io.File(args["path"] as String)
-        val expected=(args["sha256"] as String).removePrefix("sha256:").lowercase()
-        check(file.canonicalFile.parentFile==updateFolder().canonicalFile && file.name.startsWith("ChessPilot-") && file.name.endsWith(".apk")) {"Invalid update file"}
-        check(expected.length==64) {"The release did not publish a checksum for this file"}
-        // Hashing ~100 MB takes a moment; keep it off the UI thread.
-        Thread({
-            val checked=runCatching {
-                if (sha256(file)!=expected) {
-                    file.delete()
-                    error("The download did not match its published checksum and was deleted")
-                }
-            }
-            runOnUiThread {
-                checked.mapCatching { openInstaller(file) }
-                    .fold({ result.success(it) },{ result.error("update",it.message,null) })
-            }
-        },"ChessPilot update check").start()
-    }
-    private fun openInstaller(file: java.io.File): String {
-        if (Build.VERSION.SDK_INT>=26 && !packageManager.canRequestPackageInstalls()) {
-            // Android lets an app install updates only after the user allows it once.
-            startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,Uri.parse("package:$packageName")))
-            return "permission"
-        }
-        val uri=androidx.core.content.FileProvider.getUriForFile(this,"$packageName.diagnostics",file)
-        startActivity(Intent(Intent.ACTION_VIEW).setDataAndType(uri,"application/vnd.android.package-archive")
-            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK))
-        return "installer"
     }
     private fun requestCaptureConsent() {
         try {

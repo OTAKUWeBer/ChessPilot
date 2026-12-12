@@ -310,10 +310,9 @@ class PilotController extends ChangeNotifier {
     }
   }
 
-  /// Checks the file's SHA-256 and starts installing it. Desktop: ChessPilot must quit
-  /// next so the installer can replace it. Android: returns `permission` or `installer`.
-  Future<String> installUpdate(File file, String sha256) async {
-    if (android != null) return android!.installApk(file.path, sha256);
+  /// Desktop only: checks the file's SHA-256 and starts installing it. ChessPilot must
+  /// quit next so the installer can replace it.
+  Future<void> installUpdate(File file, String sha256) async {
     final path = _client?.path ?? NativeClient.discover().path;
     await Isolate.run(
       () => NativeClient(path).request({
@@ -322,7 +321,6 @@ class PilotController extends ChangeNotifier {
         'sha256': sha256,
       }),
     );
-    return 'started';
   }
 
   Future<void> openReleasePage(String url) async {
