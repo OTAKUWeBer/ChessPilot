@@ -57,7 +57,6 @@ struct State {
     human_ready: bool,
     human_missing: bool,
     human_path: Option<PathBuf>,
-    human_note: Option<String>,
 }
 impl Default for State {
     fn default() -> Self {
@@ -82,7 +81,6 @@ impl Default for State {
             human_ready: false,
             human_missing: false,
             human_path: None,
-            human_note: None,
         }
     }
 }
@@ -239,7 +237,7 @@ impl Session {
             "download":s.download,
             "engine":if s.human {"maia"} else {"stockfish"},"rating":s.rating,
             "human":{"ready":s.human_ready,"missing":s.human_missing,"path":s.human_path.as_ref().map(|p|p.to_string_lossy()),
-                "url":crate::maia::MODEL_URL,"sha256":crate::maia::MODEL_SHA256,"size":crate::maia::MODEL_SIZE,"note":s.human_note},
+                "url":crate::maia::MODEL_URL,"sha256":crate::maia::MODEL_SHA256,"size":crate::maia::MODEL_SIZE},
             "analysis":s.analysis.as_ref().map(|a|json!({"best_move":a.best_move,"updated_fen":a.updated_fen,"depth":a.depth,"score":score(a.score),"stopped":a.stopped}))})
     }
     /// Maia's model takes roughly 100-200 MB; free it while Stockfish is selected. Switching
@@ -345,9 +343,6 @@ impl Session {
             s.confirmed_source = None;
         }
         s.settings = settings;
-        if human != s.human || rating != s.rating {
-            s.human_note = None;
-        }
         s.human = human;
         s.rating = rating;
         self.unload_unused_maia(&mut s);
@@ -784,8 +779,6 @@ impl Session {
                     );
                 }
             }
-            // The Maia note describes the previous move; clear it for the new one.
-            lock(&self.state).human_note = None;
             self.launch(
                 if automatic { "auto" } else { "play" },
                 move |session, id| {
@@ -835,13 +828,7 @@ impl Session {
                     let mut maia = lock(&session.maia);
                     // Maia's top choices go to the log for troubleshooting; the UI shows
                     // only the move that was played.
-                    let mut report = |note: String| {
-                        log::info!(target:"maia", "{note}");
-                        let mut state = lock(&session.state);
-                        if session.generation.load(Ordering::Acquire) == id {
-                            state.human_note = Some(note);
-                        }
-                    };
+                    let mut report = |note: String| log::info!(target:"maia", "{note}");
                     let mut human_player;
                     let mut engine = if human {
                         human_player = crate::human::HumanPlayer {
