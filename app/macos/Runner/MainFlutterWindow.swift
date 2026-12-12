@@ -12,6 +12,12 @@ class MainFlutterWindow: NSWindow {
     self.contentMinSize = NSSize(width: 360, height: 480)
     self.setContentSize(NSSize(width: 380, height: 520))
     self.center()
+    // Stay above the browser like on Windows and Linux: ChessPilot clicks the board in
+    // another app, which would otherwise push this window behind it. Also show it on
+    // every desktop and over a full-screen browser.
+    self.level = .floating
+    self.collectionBehavior.insert([.canJoinAllSpaces, .fullScreenAuxiliary])
+    self.hidesOnDeactivate = false
 
     RegisterGeneratedPlugins(registry: flutterViewController)
 
