@@ -749,10 +749,6 @@ class _PilotControlsState extends State<PilotControls> {
             _ => controller.state!['status'] as String,
           };
     final move = (controller.state!['analysis'] as Map?)?['best_move'];
-    final human = controller.state!['human'] as Map?;
-    final humanNote = maia && error == null
-        ? (human ?? const {})['note']
-        : null;
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
@@ -792,13 +788,6 @@ class _PilotControlsState extends State<PilotControls> {
               ),
             ],
           ),
-          if (humanNote case final String note) ...[
-            const SizedBox(height: 6),
-            Text(
-              note,
-              style: const TextStyle(fontSize: 12, color: Colors.white70),
-            ),
-          ],
           if (error != null || result != null) ...[
             const SizedBox(height: 8),
             Text(

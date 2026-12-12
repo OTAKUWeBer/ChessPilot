@@ -815,7 +815,10 @@ impl Session {
                     };
                     let engine = engine.as_mut().ok_or("Engine is unavailable")?;
                     let mut maia = lock(&session.maia);
+                    // Maia's top choices go to the log for troubleshooting; the UI shows
+                    // only the move that was played.
                     let mut report = |note: String| {
+                        log::info!(target:"maia", "{note}");
                         let mut state = lock(&session.state);
                         if session.generation.load(Ordering::Acquire) == id {
                             state.human_note = Some(note);
