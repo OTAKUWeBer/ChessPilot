@@ -43,18 +43,64 @@ class MainFlutterWindow: NSWindow {
     desktopChannel = channel
 
     let own = ProcessInfo.processInfo.processIdentifier
-    if let front = NSWorkspace.shared.frontmostApplication, front.processIdentifier != own {
+    if let front = NSWorkspace.shared.frontmostApplication,
+       front.processIdentifier != own,
+       front.activationPolicy == .regular {
       boardApp = front
     }
     activationObserver = NSWorkspace.shared.notificationCenter.addObserver(
       forName: NSWorkspace.didActivateApplicationNotification, object: nil, queue: .main
     ) { [weak self] note in
       guard let app = note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication,
-            app.processIdentifier != own else { return }
+            app.processIdentifier != own,
+            app.activationPolicy == .regular else { return }
       self?.boardApp = app
     }
 
     super.awakeFromNib()
+  }
+
+  private func resolveBoardApp() -> NSRunningApplication? {
+    if let app = boardApp, !app.isTerminated, !app.isHidden {
+      return app
+    }
+    let own = ProcessInfo.processInfo.processIdentifier
+    guard let list = CGWindowListCopyWindowInfo(
+      [.optionOnScreenOnly, .excludeDesktopElements],
+      kCGNullWindowID
+    ) as? [[String: Any]] else {
+      return nil
+    }
+    for info in list {
+      guard let layer = info[kCGWindowLayer as String] as? Int, layer == 0,
+            let pid = info[kCGWindowOwnerPID as String] as? pid_t, pid != own,
+            let alpha = info[kCGWindowAlpha as String] as? Double, alpha > 0,
+            let app = NSRunningApplication(processIdentifier: pid),
+            app.activationPolicy == .regular,
+            !app.isTerminated, !app.isHidden else {
+        continue
+      }
+      return app
+    }
+    return nil
+  }
+
+  private func waitForActivation(
+    of app: NSRunningApplication,
+    deadline: Date,
+    result: @escaping FlutterResult
+  ) {
+    if app.isActive {
+      DispatchQueue.main.asyncAfter(deadline: .now() + 0.04) { result(true) }
+      return
+    }
+    if Date() >= deadline {
+      result(false)
+      return
+    }
+    DispatchQueue.main.asyncAfter(deadline: .now() + 0.015) { [weak self] in
+      self?.waitForActivation(of: app, deadline: deadline, result: result)
+    }
   }
 
   /// Pressing Play or Auto makes ChessPilot the active app. Some Mac browsers treat the
@@ -62,13 +108,22 @@ class MainFlutterWindow: NSWindow {
   /// lost; hand focus back to the board's app first. ChessPilot stays visible because
   /// its window floats.
   private func focusBoard(result: @escaping FlutterResult) {
-    guard let app = boardApp, !app.isTerminated else {
+    guard let app = resolveBoardApp() else {
       result(false)
       return
     }
-    app.activate(options: [])
-    // Let the switch finish before the first click arrives.
-    DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { result(true) }
+    if app.isActive {
+      result(true)
+      return
+    }
+    if #available(macOS 14.0, *) {
+      // Cooperative activation on macOS 14+ ignores activate() unless the active app yields.
+      NSApplication.shared.yieldActivation(to: app)
+      app.activate(from: NSRunningApplication.current, options: [])
+    } else {
+      app.activate(options: [.activateIgnoringOtherApps])
+    }
+    waitForActivation(of: app, deadline: Date().addingTimeInterval(0.25), result: result)
   }
 
   /// During engine setup the window shrinks to the setup panel's height.

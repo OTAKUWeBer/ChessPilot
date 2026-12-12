@@ -6,7 +6,7 @@ use chesspilot_core::{
 };
 use chesspilot_runtime::{
     desktop::{
-        input::{windows_move, windows_tap, InputError, PixelPoint, Pointer},
+        input::{mac_move, mac_tap, windows_move, windows_tap, InputError, PixelPoint, Pointer},
         observe, Capture, CaptureBounds, CapturedFrame,
     },
     vision::{BoardReader, Predictor, RgbFrame},
@@ -416,4 +416,107 @@ fn promotion_tap_uses_fifty_milliseconds_and_releases_on_cancellation() {
         );
         assert_eq!(pointer.events.last(), Some(&Event::Button(false)));
     }
+}
+
+#[test]
+fn mac_drag_and_click_preserve_gesture_order_and_smooth_drag_steps() {
+    for mode in [MoveMode::Drag, MoveMode::Click] {
+        let cancelled = AtomicBool::new(false);
+        let mut pointer = Recording {
+            events: vec![],
+            fail_at: None,
+            stop_at: None,
+            cancelled: &cancelled,
+        };
+        let (start, end) = points();
+        mac_move(&mut pointer, start, end, mode, &cancelled).unwrap();
+        let physical: Vec<_> = pointer
+            .events
+            .iter()
+            .filter(|e| !matches!(e, Event::Wait(_)))
+            .cloned()
+            .collect();
+        if mode == MoveMode::Drag {
+            assert_eq!(
+                physical.first(),
+                Some(&Event::Move(PixelPoint { x: 10, y: 20 }))
+            );
+            assert_eq!(physical.get(1), Some(&Event::Button(true)));
+            assert_eq!(
+                physical.get(physical.len() - 2),
+                Some(&Event::Move(PixelPoint { x: 80, y: 90 }))
+            );
+            assert_eq!(physical.last(), Some(&Event::Button(false)));
+            // Initial move + 12 drag steps.
+            let moves: Vec<_> = physical
+                .iter()
+                .filter_map(|e| match e {
+                    Event::Move(p) => Some(*p),
+                    _ => None,
+                })
+                .collect();
+            assert_eq!(moves.len(), 13);
+            assert!(moves.windows(2).all(|w| w[0] != w[1]));
+        } else {
+            assert_eq!(
+                physical,
+                vec![
+                    Event::Move(PixelPoint { x: 10, y: 20 }),
+                    Event::Button(true),
+                    Event::Button(false),
+                    Event::Move(PixelPoint { x: 80, y: 90 }),
+                    Event::Button(true),
+                    Event::Button(false),
+                ]
+            );
+        }
+    }
+}
+
+#[test]
+fn mac_tap_and_cancelled_drag_always_release_held_button() {
+    let flag = AtomicBool::new(false);
+    let mut tap_pointer = Recording {
+        events: vec![],
+        fail_at: None,
+        stop_at: None,
+        cancelled: &flag,
+    };
+    mac_tap(&mut tap_pointer, Point { x: 10., y: 20. }, &flag).unwrap();
+    let physical: Vec<_> = tap_pointer
+        .events
+        .iter()
+        .filter(|e| !matches!(e, Event::Wait(_)))
+        .cloned()
+        .collect();
+    assert_eq!(
+        physical,
+        vec![
+            Event::Move(PixelPoint { x: 10, y: 20 }),
+            Event::Button(true),
+            Event::Button(false),
+        ]
+    );
+
+    let (start, end) = points();
+    let cancelled = AtomicBool::new(false);
+    let mut drag_pointer = Recording {
+        events: vec![],
+        fail_at: None,
+        stop_at: Some(15),
+        cancelled: &cancelled,
+    };
+    let result = mac_move(&mut drag_pointer, start, end, MoveMode::Drag, &cancelled);
+    assert!(matches!(
+        result,
+        Err(InputError::Cancelled { dispatched: true })
+    ));
+    assert_eq!(
+        drag_pointer
+            .events
+            .iter()
+            .rev()
+            .find(|e| matches!(e, Event::Button(_))),
+        Some(&Event::Button(false))
+    );
 }
