@@ -124,6 +124,7 @@ try {
                     "/SUPPRESSMSGBOXES",
                     "/NORESTART",
                     "/CLOSEAPPLICATIONS",
+                    "/relaunch=1",
                 ])
                 .creation_flags(DETACHED)
                 .spawn()
