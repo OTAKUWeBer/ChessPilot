@@ -71,7 +71,7 @@ Map<String, String> versionPlan(Directory root, String release) {
     // The in-app update check compares releases against this.
     'app/lib/update_check.dart': replaceVersion(
       read('app/lib/update_check.dart'),
-      RegExp(r"(const appVersion = ')[^']+(')"),
+      RegExp("(const appVersion = ')[^']+(')"),
       semantic,
       1,
     ),
