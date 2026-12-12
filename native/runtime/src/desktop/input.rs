@@ -340,11 +340,6 @@ pub fn mac_move(
     let started = std::time::Instant::now();
     let first = PixelPoint::try_from(start).map_err(InputError::NotDispatched)?;
     let last = PixelPoint::try_from(end).map_err(InputError::NotDispatched)?;
-    let middle = PixelPoint::try_from(Point {
-        x: (start.x + end.x) / 2.0,
-        y: (start.y + end.y) / 2.0,
-    })
-    .map_err(InputError::NotDispatched)?;
     let mut gesture = Gesture {
         pointer,
         cancelled,
@@ -357,11 +352,29 @@ pub fn mac_move(
         gesture.button(true)?;
         match mode {
             MoveMode::Drag => {
-                gesture.wait(80)?;
-                gesture.move_to(middle)?;
-                gesture.wait(40)?;
-                gesture.move_to(last)?;
-                gesture.wait(80)?;
+                gesture.wait(70)?;
+                const STEPS: usize = 12;
+                let mut previous = first;
+                for step in 1..=STEPS {
+                    let point = if step == STEPS {
+                        last
+                    } else {
+                        let t = step as f64 / STEPS as f64;
+                        PixelPoint::try_from(Point {
+                            x: start.x + (end.x - start.x) * t,
+                            y: start.y + (end.y - start.y) * t,
+                        })
+                        .map_err(InputError::NotDispatched)?
+                    };
+                    if point != previous {
+                        gesture.move_to(point)?;
+                        previous = point;
+                    }
+                    if step < STEPS {
+                        gesture.wait(10)?;
+                    }
+                }
+                gesture.wait(60)?;
                 gesture.button(false)?;
             }
             MoveMode::Click => {
