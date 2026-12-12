@@ -153,6 +153,12 @@ All require Android 7 / API 24 or newer. Flutter release builds do not support 3
 
 Opening the dashboard or dragging the controls pauses automation. **Stop** pauses moves; **Exit** also ends sharing and closes the engine. After capture loss, screen lock or display changes, reconnect screen sharing rather than expecting old permission tokens to be reused.
 
+#### Apps that block screen capture
+
+Some chess apps block screenshots and screen sharing on certain screens. The chess.com app, for example, does this during live online games. Android then gives every screen recorder a black image of that app, ChessPilot included, so ChessPilot can't see the board and can't play there.
+
+ChessPilot can't change this. The block is enforced by Android for the chess app, and getting around it would need a rooted phone, which ChessPilot doesn't support. Use ChessPilot where the app allows screen capture: games against bots, analysis and practice positions. If a site blocks capture in a mode, treat that as its rule for that mode.
+
 **Update:** install the newer APK over the existing app using the same signing key; settings are preserved. An APK signed with a different key cannot update the installed app. Use a matching publisher build instead of uninstalling just to work around a key mismatch. **Uninstall:** Android removes the app and its private settings; export anything you need first.
 
 ### Android installation and restricted settings
@@ -207,6 +213,32 @@ The model is included on every platform. Desktop downloads Stockfish only when a
 | Android | App-private storage |
 
 Android asks for no new permission prompt, but the app now declares internet access, used only for this download. If the download fails, check your connection and tap **Try again**. Engine tuning and defaults are in [ENGINE_CONFIG.md](ENGINE_CONFIG.md).
+
+## Updating
+
+From version 3.2.1 on, ChessPilot checks GitHub for a newer release a few seconds after it starts. When there is one, a pop-up says what kind of update it is (bug fixes, new features or a major update) and what changed. Nothing happens until you choose **Update now**:
+
+| Installed as | What Update now does |
+| --- | --- |
+| Windows installer | Runs the new setup quietly; ChessPilot closes, updates and reopens. |
+| Windows portable | Unzips the new version over the same folder after ChessPilot closes, then reopens it. |
+| Mac | Replaces ChessPilot.app with the one from the new DMG after ChessPilot closes, then reopens it. The app's folder must be writable. |
+| Linux AppImage | Replaces the AppImage file and reopens it. |
+| Debian package | Installs the new package; your system asks for your password. |
+| Linux optional installer | Runs the new installer, then reopens ChessPilot. |
+| Linux one-file portable | Opens the download page; this file cannot find where it was started from. |
+| Android | Opens the APK for your phone's processor in your browser. Tap the finished download to install it over ChessPilot; settings stay. ChessPilot asks for no install permission: together with touch control, that permission looks like malware to Play Protect. |
+
+Safety:
+
+- ChessPilot only reads this project's own GitHub release list. It never downloads from anywhere else and sends no personal data.
+- Every desktop download is checked against the SHA-256 checksum GitHub publishes for that file. A file that doesn't match is deleted, and nothing is installed.
+- Choosing **Later** changes nothing. If an update fails, the installed version is kept and you can download the update yourself.
+- The pop-up never appears during a move or while Auto is on; a small notice appears instead.
+- Linux downloads go to your own `~/.cache/chesspilot/updates` folder, never the shared `/tmp`, so another account on the computer can't swap the file. Old downloads are removed the next time ChessPilot starts.
+- What the checksum proves: the file is exactly the one published on the release page. It doesn't protect against someone who takes over the project's GitHub account, which is true of any GitHub download.
+
+On a Mac, macOS treats each update as a new app, so it asks again for Screen Recording and Accessibility. If ChessPilot is already listed there, remove it with the minus button and add it again.
 
 ## If setup fails
 

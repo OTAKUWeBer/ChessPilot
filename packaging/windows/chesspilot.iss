@@ -58,3 +58,12 @@ Name: "{autodesktop}\ChessPilot"; Filename: "{app}\chesspilot.exe"; WorkingDir: 
 
 [Run]
 Filename: "{app}\chesspilot.exe"; Description: "Launch {#AppName}"; WorkingDir: "{app}"; Flags: nowait postinstall skipifsilent
+; In-app updates run this setup silently with /relaunch=1; reopen ChessPilot afterwards.
+; Other silent installs (scripts, CI) must not start the app.
+Filename: "{app}\chesspilot.exe"; WorkingDir: "{app}"; Flags: nowait; Check: ShouldRelaunch
+
+[Code]
+function ShouldRelaunch: Boolean;
+begin
+  Result := WizardSilent and (ExpandConstant('{param:relaunch|0}') = '1');
+end;

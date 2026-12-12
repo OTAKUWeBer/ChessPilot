@@ -262,6 +262,80 @@ class PilotController extends ChangeNotifier {
     );
   }
 
+  /// How this copy was installed, the phone's CPU type, and where to download updates.
+  Future<({String kind, String abi, Directory folder})> updateTarget() async {
+    if (android != null) {
+      final device = await android!.updateDevice();
+      return (
+        kind: 'android',
+        abi: device['abi'] as String,
+        folder: Directory(device['dir'] as String),
+      );
+    }
+    final path = _client?.path ?? NativeClient.discover().path;
+    final reply = await Isolate.run(
+      () => NativeClient(path).request({'command': 'update_kind'}),
+    );
+    return (
+      kind: reply['kind'] as String,
+      abi: '',
+      folder: desktopUpdateFolder(),
+    );
+  }
+
+  /// Linux's temporary folder is shared by every account, so updates go to the user's own
+  /// cache there. Windows and macOS temporary folders are already per-user.
+  static Directory desktopUpdateFolder() {
+    final env = Platform.environment;
+    final separator = Platform.pathSeparator;
+    if (Platform.isLinux) {
+      final cache = env['XDG_CACHE_HOME']?.startsWith('/') == true
+          ? env['XDG_CACHE_HOME']!
+          : '${env['HOME']}/.cache';
+      return Directory('$cache/chesspilot/updates');
+    }
+    return Directory(
+      '${Directory.systemTemp.path}${separator}chesspilot-updates',
+    );
+  }
+
+  /// Removes downloads left by an earlier update; the installers do not clean up after
+  /// themselves, and Android APKs are about 100 MB.
+  Future<void> clearOldUpdates() async {
+    try {
+      final folder = (await updateTarget()).folder;
+      if (await folder.exists()) await folder.delete(recursive: true);
+    } catch (_) {
+      // A file still in use (such as a setup that is finishing) is removed next time.
+    }
+  }
+
+  /// Desktop only: checks the file's SHA-256 and starts installing it. ChessPilot must
+  /// quit next so the installer can replace it.
+  Future<void> installUpdate(File file, String sha256) async {
+    final path = _client?.path ?? NativeClient.discover().path;
+    await Isolate.run(
+      () => NativeClient(path).request({
+        'command': 'apply_update',
+        'path': file.path,
+        'sha256': sha256,
+      }),
+    );
+  }
+
+  Future<void> openReleasePage(String url) async {
+    if (android != null) {
+      await android!.openUrl(url);
+      return;
+    }
+    final path = _client?.path ?? NativeClient.discover().path;
+    await Isolate.run(
+      () => NativeClient(
+        path,
+      ).request({'command': 'open_release_page', 'url': url}),
+    );
+  }
+
   Future<void> openLogs() async {
     if (android != null) {
       await android!.action('shareLogs');

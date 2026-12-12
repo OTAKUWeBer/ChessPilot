@@ -48,6 +48,28 @@ pub fn request(value: Value) -> Result<Value, String> {
             log::error!(target:"frontend","{message}");
             return Ok(json!({"recorded":true}));
         }
+        "update_kind" => return Ok(json!({"kind":crate::updater::install_kind()})),
+        "apply_update" => {
+            crate::diagnostics::ensure();
+            let path = value
+                .get("path")
+                .and_then(Value::as_str)
+                .ok_or("Expected update path")?;
+            let sha256 = value
+                .get("sha256")
+                .and_then(Value::as_str)
+                .ok_or("Expected update checksum")?;
+            crate::updater::apply(std::path::Path::new(path), sha256)?;
+            return Ok(json!({"started":true}));
+        }
+        "open_release_page" => {
+            let url = value
+                .get("url")
+                .and_then(Value::as_str)
+                .ok_or("Expected release page url")?;
+            crate::diagnostics::open_release_page(url)?;
+            return Ok(json!({"opened":true}));
+        }
         "open_log_folder" => {
             crate::diagnostics::open_folder()?;
             return Ok(json!({"opened":true}));

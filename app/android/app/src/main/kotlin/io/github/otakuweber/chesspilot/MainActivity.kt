@@ -46,6 +46,11 @@ class MainActivity : FlutterActivity() {
                         startActivity(Intent.createChooser(send,"Share recent ChessPilot logs"))
                         result.success(null)
                     }
+                    "updateDevice" -> result.success(updateDevice())
+                    "openUrl" -> {
+                        openReleasePage(call.arguments as? String)
+                        result.success(null)
+                    }
                     "enableTouch" -> {
                         startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
                         result.success(null)
@@ -81,6 +86,16 @@ class MainActivity : FlutterActivity() {
                 }
             } catch (error: Exception) { result.error("android_setup", error.message, null) }
         }
+    }
+    // In-app updates: the APK opens in the browser, which downloads it and hands it to
+    // Android's installer. ChessPilot asks for no install permission: Accessibility plus
+    // "install other apps" is a pattern Play Protect treats as dangerous.
+    private fun updateDevice() = mapOf("abi" to Build.SUPPORTED_ABIS.firstOrNull().orEmpty(),"dir" to java.io.File(cacheDir,"updates").path)
+    /** Only this project's release pages and downloads; the update pop-up is the only caller. */
+    private fun openReleasePage(url: String?) {
+        check(url!=null && url.startsWith("https://github.com/OTAKUWeBer/ChessPilot/releases/") && url.length<300 &&
+            url.all{it.isLetterOrDigit() && it.code<128 || it in "/:.-_"}) {"Refusing to open that address"}
+        startActivity(Intent(Intent.ACTION_VIEW,Uri.parse(url)).addCategory(Intent.CATEGORY_BROWSABLE))
     }
     private fun requestCaptureConsent() {
         try {

@@ -85,6 +85,7 @@ The same bundled [detection model](assets/models/chess_detection.onnx.sha256) is
 - **One-time download:** the 42 MB Maia model downloads the first time you choose it, is checked before use, and then works offline. Stockfish-only use downloads nothing.
 - **macOS app (experimental):** one universal app for Apple Silicon and Intel Macs on macOS 11+, tested on GitHub's Mac machines but not yet in real games on a real Mac.
 - **All platforms rebuilt:** Windows, Linux and all four Android packages from the same source.
+- **In-app updates (from 3.2.1):** ChessPilot tells you when a new version is out and can install it for you after checking the download. See [Updating](docs/INSTALLING.md#updating).
 
 See the [3.2.0 release notes](docs/releases/3.2.0.md) for download choices, upgrades and limitations.
 
@@ -128,6 +129,8 @@ A screenshot cannot show earlier castling or en-passant history, so start on you
 
 > [!NOTE]
 > ChessPilot is made for practice, analysis and games against bots. Follow the rules of any site you play on.
+>
+> On Android, some chess apps block screen capture in certain modes, such as live online games in the chess.com app. ChessPilot can't read the board there, and there's no workaround on a normal phone. [More about this](docs/INSTALLING.md#apps-that-block-screen-capture).
 
 ### Desktop shortcuts
 
@@ -170,6 +173,7 @@ Android uses density-independent sizes: a **48 dp** movable bubble and a **216 d
 - **Board not detected:** keep it visible, 2D and clear of overlays. Refinement runs automatically; a board too small to read still fails safely.
 - **Android install or touch control blocked:** see the [Play Protect and restricted-settings guide](docs/INSTALLING.md#android-installation-and-restricted-settings). Other APK architectures do not remove these platform restrictions.
 - **Capture unavailable:** check the platform capability/permission explanation. On Android, unlock and restart whole-display sharing after capture is lost.
+- **Black board on Android, or no board found in one app only:** that app blocks screen capture on that screen. The chess.com app does this in live online games. Android enforces it, and there's nothing ChessPilot can do on a normal phone. See [apps that block screen capture](docs/INSTALLING.md#apps-that-block-screen-capture).
 - **Engine setup fails:** use a writable app folder and a working connection, or put a compatible offline Stockfish executable beside the desktop app.
 - **Play disabled:** choose a color, finish setup, stop Auto, or choose New game after the game ends.
 - **Need details:** open Help/Shortcuts → Diagnostics / logs. Android can share logs through its share menu.

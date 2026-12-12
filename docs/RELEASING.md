@@ -9,7 +9,7 @@ dart tool/version.dart 3.2.0+6
 dart tool/version.dart --check
 ```
 
-`app/pubspec.yaml` is the release authority. The helper updates the Flutter version/build, the Rust workspace version and only the two local Cargo lockfile package versions. Both Rust crates inherit the workspace version. Android and Windows derive their application versions from Flutter; the Windows installer reads the same pubspec. Do not hand-edit generated runner/Gradle version files.
+`app/pubspec.yaml` is the release authority. The helper updates the Flutter version/build, the Rust workspace version, only the two local Cargo lockfile package versions, and `appVersion` in `app/lib/update_check.dart`, which the in-app updater compares against the latest release. Both Rust crates inherit the workspace version. Android and Windows derive their application versions from Flutter; the Windows installer reads the same pubspec. Do not hand-edit generated runner/Gradle version files.
 
 The version is `MAJOR.MINOR.PATCH[-prerelease]+BUILD`. Increase BUILD for each distributed Android update. Numeric fields are bounded to fit the shared Windows file-version representation. The helper validates the complete update plan before writing and does not update dependencies. CI checks consistency and exercises the version helper. SDK/runtime pins are independent of the product version.
 

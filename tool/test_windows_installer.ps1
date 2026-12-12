@@ -17,6 +17,12 @@ if ($setup.Count -ne 1) { throw 'Expected one isolated test installer.' }
 function Invoke-Setup([string]$Path, [string[]]$Arguments) {
     $process = Start-Process -FilePath $Path -ArgumentList $Arguments -WindowStyle Hidden -PassThru -Wait
     if ($process.ExitCode -ne 0) { throw "Installer process failed: $($process.ExitCode). See $work." }
+    # A scripted silent install must never start the app; only in-app updates pass /relaunch=1.
+    $started = @(Get-Process chesspilot -ErrorAction SilentlyContinue | Where-Object { $_.Path -and $_.Path.StartsWith($install) })
+    if ($started.Count -ne 0) {
+        $started | Stop-Process -Force
+        throw 'A silent install started ChessPilot.'
+    }
 }
 $installArgs = @('/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/SP-', '/TASKS=""', "/DIR=`"$install`"")
 $shortcut = Join-Path ([Environment]::GetFolderPath('Programs')) 'ChessPilot Installer Test/ChessPilot.lnk'

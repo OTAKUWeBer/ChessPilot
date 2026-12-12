@@ -35,7 +35,15 @@ void main() {
     File('${root.path}/native/Cargo.lock').writeAsStringSync(
       '[[package]]\nname = "chesspilot-core"\nversion = "1.2.3"\n\n[[package]]\nname = "chesspilot-runtime"\nversion = "1.2.3"\n\n[[package]]\nname = "dependency"\nversion = "9.9.9"\n',
     );
+    File('${root.path}/app/lib/update_check.dart')
+      ..parent.createSync()
+      ..writeAsStringSync("const appVersion = '1.2.3';\n");
     final plan = versionPlan(root, '2.0.0-rc.1+5');
+    assert(
+      plan['app/lib/update_check.dart']!.contains(
+        "const appVersion = '2.0.0-rc.1';",
+      ),
+    );
     assert(plan['app/pubspec.yaml']!.contains('version: 2.0.0-rc.1+5'));
     assert(plan['native/Cargo.toml']!.contains('version = "2.0.0-rc.1"'));
     assert(

@@ -10,4 +10,10 @@ class AndroidPlatform {
     (await channel.invokeMapMethod<String, dynamic>('status'))!,
   );
   Future<void> action(String name) => channel.invokeMethod<void>(name);
+  Future<void> openUrl(String url) =>
+      channel.invokeMethod<void>('openUrl', url);
+  Future<Map<String, dynamic>> updateDevice() async =>
+      Map<String, dynamic>.from(
+        (await channel.invokeMapMethod<String, dynamic>('updateDevice'))!,
+      );
 }
