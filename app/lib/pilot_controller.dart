@@ -299,8 +299,8 @@ class PilotController extends ChangeNotifier {
     );
   }
 
-  /// Why the last update didn't install, if it failed: the Windows helper leaves the
-  /// reason beside the download. Read it before [clearOldUpdates] removes the folder.
+  /// Why the last update didn't install, if it failed: the Windows and Mac helpers
+  /// leave the reason beside the download. Read it before [clearOldUpdates] removes the folder.
   Future<String?> lastUpdateFailure() async {
     if (android != null) return null;
     try {

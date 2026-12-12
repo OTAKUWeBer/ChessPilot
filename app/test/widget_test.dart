@@ -639,7 +639,7 @@ void main() {
                 child: UpdateDialog(
                   controller: controller,
                   update: info,
-                  previousFailure: 'The file is in use by another program.',
+                  previousFailure: 'The file is in use by another program',
                 ),
               ),
             ),
@@ -655,7 +655,7 @@ void main() {
           // The notes never run under the buttons.
           expect(button.top, greaterThanOrEqualTo(notes.bottom), reason: label);
         }
-        expect(find.textContaining("didn't install"), findsOneWidget);
+        expect(find.textContaining("couldn't finish"), findsOneWidget);
         expect(
           find.text('Auto no longer stops on one odd frame.'),
           findsOneWidget,

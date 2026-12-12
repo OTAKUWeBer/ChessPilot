@@ -293,19 +293,27 @@ mod platform {
         let _ = std::fs::remove_file(probe);
         let script = String::from(WAIT)
             + r#"dmg=$2; app=$3; new="$app.new.$$"; old="$app.old.$$"
-mnt=$(mktemp -d /tmp/chesspilot-update.XXXXXX) || { open "$app"; exit 1; }
+# Never fail silently: the reopened app reads this and tells the user.
+fail() { printf '%s\n' "$1" > "$(dirname "$dmg")/update-failed.txt"; }
+mnt=$(mktemp -d /tmp/chesspilot-update.XXXXXX) || { fail "Could not make a temporary folder"; open "$app"; exit 1; }
 if hdiutil attach -nobrowse -readonly -noautoopen -mountpoint "$mnt" "$dmg" >/dev/null; then
   rm -rf "$new" "$old"
   ditto "$mnt/ChessPilot.app" "$new"; copied=$?
   hdiutil detach "$mnt" -quiet
   if [ $copied -eq 0 ] && codesign --verify --deep "$new" 2>/dev/null; then
     if mv "$app" "$old"; then
-      if mv "$new" "$app"; then rm -rf "$old"; else mv "$old" "$app"; fi
+      if mv "$new" "$app"; then rm -rf "$old"; else mv "$old" "$app"; fail "Could not put the new app in place"; fi
+    else
+      fail "Could not move the old app aside; check that its folder is writable"
     fi
     xattr -dr com.apple.quarantine "$app" 2>/dev/null
     rm -f "$dmg"
+  else
+    fail "The new app could not be copied or failed its signature check"
   fi
   rm -rf "$new"
+else
+  fail "Could not open the downloaded disk image"
 fi
 rmdir "$mnt" 2>/dev/null
 open "$app""#;

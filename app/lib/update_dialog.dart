@@ -100,50 +100,34 @@ class _UpdateDialogState extends State<UpdateDialog> {
     }
   }
 
+  /// One line on what Update now does on this device.
   String get readyText => widget.controller.isAndroid
-      ? 'Your browser downloads the update for this phone. Tap the finished download to install it over ChessPilot; your settings stay.'
+      ? 'Your browser will download it. Tap the download when it finishes to install it. Your settings stay.'
       : Platform.isMacOS
       // An ad-hoc signed app is a new app to macOS after each update.
-      ? 'The update is downloaded and checked, then ChessPilot closes, updates and opens again. macOS then asks again for Screen Recording and Accessibility. If ChessPilot is already listed there, remove it with the minus button and add it again.'
-      : 'The update is downloaded and checked, then ChessPilot closes, updates and opens again.';
+      ? 'ChessPilot will restart by itself in about a minute. macOS may ask you to allow it again. Your settings stay.'
+      : 'ChessPilot will restart by itself in about a minute. Your settings stay.';
 
-  Widget note(UpdateNote note) => switch (note.style) {
-    NoteStyle.heading => Padding(
-      padding: const EdgeInsets.only(top: 10, bottom: 4),
-      child: Text(
-        note.text,
-        style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
-      ),
-    ),
-    NoteStyle.bullet => Padding(
-      padding: const EdgeInsets.only(bottom: 4),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Padding(
-            padding: EdgeInsets.only(left: 2, right: 8),
-            child: Text('•', style: TextStyle(color: Color(0xff81c784))),
-          ),
-          Expanded(
-            child: Text(note.text, style: const TextStyle(fontSize: 13)),
-          ),
-        ],
-      ),
-    ),
-    NoteStyle.text => Padding(
-      padding: const EdgeInsets.only(bottom: 4),
-      child: Text(
-        note.text,
-        style: const TextStyle(fontSize: 13, color: Colors.white70),
-      ),
-    ),
-  };
+  /// At most three one-line highlights; the full notes are one tap away.
+  List<String> get highlights {
+    final bullets = [
+      for (final note in update.notes)
+        if (note.style == NoteStyle.bullet) note.text,
+    ];
+    if (bullets.isNotEmpty) return bullets.take(3).toList();
+    return [
+      for (final note in update.notes)
+        if (note.style == NoteStyle.text) note.text,
+    ].take(1).toList();
+  }
 
   @override
   Widget build(BuildContext context) {
     final busy = stage == _Stage.downloading || stage == _Stage.installing;
     final theme = Theme.of(context);
-    final small = TextStyle(fontSize: 12, color: Colors.white70);
+    const green = Color(0xff81c784);
+    const muted = TextStyle(fontSize: 12, color: Colors.white60);
+    final error = TextStyle(fontSize: 12, color: theme.colorScheme.error);
     final buttons = switch (stage) {
       _Stage.downloading => [
         TextButton(
@@ -160,7 +144,7 @@ class _UpdateDialogState extends State<UpdateDialog> {
                 .catchError((Object _) {});
             Navigator.of(context).pop();
           },
-          child: const Text('Open download page'),
+          child: const Text('Download it myself'),
         ),
         FilledButton(onPressed: start, child: const Text('Try again')),
       ],
@@ -175,108 +159,135 @@ class _UpdateDialogState extends State<UpdateDialog> {
     return PopScope(
       canPop: !busy,
       child: Dialog(
-        insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
+        insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 420),
+          constraints: const BoxConstraints(maxWidth: 380),
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(20, 20, 20, 12),
+            padding: const EdgeInsets.fromLTRB(22, 22, 22, 14),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                // Header: always visible.
-                Text(
-                  'ChessPilot ${update.version} is available',
-                  style: theme.textTheme.titleLarge?.copyWith(
-                    fontSize: 20,
-                    fontWeight: FontWeight.w600,
-                  ),
+                Row(
+                  children: [
+                    const Icon(Icons.system_update_alt, color: green, size: 22),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        'Update available',
+                        style: theme.textTheme.titleLarge?.copyWith(
+                          fontSize: 19,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  update.kind,
-                  style: const TextStyle(
-                    color: Color(0xff81c784),
-                    fontWeight: FontWeight.w600,
-                  ),
+                  'Version ${update.version} · ${update.kind}',
+                  style: const TextStyle(fontSize: 12.5, color: green),
                 ),
-                const SizedBox(height: 8),
-                // Body: scrolls when the window or phone is small or text is large.
+                const SizedBox(height: 14),
+                // Scrolls only when the screen is tiny or the text is very large.
                 Flexible(
-                  child: Scrollbar(
-                    child: SingleChildScrollView(
-                      key: const Key('update-notes'),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          if (stage == _Stage.ready &&
-                              widget.previousFailure != null)
-                            Padding(
-                              padding: const EdgeInsets.only(bottom: 8),
-                              child: Text(
-                                'The last update didn\'t install: ${widget.previousFailure}\n\nYou can try again, or download it from the release notes page.',
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  color: theme.colorScheme.error,
-                                ),
-                              ),
-                            ),
-                          if (stage == _Stage.failed)
-                            Padding(
-                              padding: const EdgeInsets.only(bottom: 8),
-                              child: Text(
-                                'The update could not be installed: $problem\n\nNothing was changed. You can try again or download it yourself.',
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  color: theme.colorScheme.error,
-                                ),
-                              ),
-                            ),
-                          ...update.notes.map(note),
-                          Align(
-                            alignment: Alignment.centerLeft,
-                            child: TextButton(
-                              style: TextButton.styleFrom(
-                                padding: EdgeInsets.zero,
-                                minimumSize: const Size(0, 36),
-                              ),
-                              onPressed: () => widget.controller
-                                  .openReleasePage(update.url)
-                                  .catchError((Object _) {}),
-                              child: const Text('Read the full release notes'),
+                  child: SingleChildScrollView(
+                    key: const Key('update-notes'),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        if (stage == _Stage.ready &&
+                            widget.previousFailure != null)
+                          Padding(
+                            padding: const EdgeInsets.only(bottom: 12),
+                            child: Text(
+                              'The last update couldn\'t finish, so you still have the old version. Try again, or download it yourself from the What\'s new page.',
+                              style: error,
                             ),
                           ),
-                          if (stage == _Stage.ready) ...[
-                            const SizedBox(height: 4),
-                            Text(readyText, style: small),
-                          ],
+                        if (stage == _Stage.failed)
+                          Padding(
+                            padding: const EdgeInsets.only(bottom: 12),
+                            child: Text(
+                              'The update couldn\'t be installed. Nothing was changed. Check your internet connection and try again, or download it yourself.',
+                              style: error,
+                            ),
+                          ),
+                        for (final line in highlights)
+                          Padding(
+                            padding: const EdgeInsets.only(bottom: 6),
+                            child: Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                const Padding(
+                                  padding: EdgeInsets.only(top: 6, right: 10),
+                                  child: Icon(
+                                    Icons.circle,
+                                    size: 5,
+                                    color: green,
+                                  ),
+                                ),
+                                Expanded(
+                                  child: Text(
+                                    line,
+                                    style: const TextStyle(
+                                      fontSize: 13.5,
+                                      height: 1.35,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        TextButton(
+                          style: TextButton.styleFrom(
+                            padding: EdgeInsets.zero,
+                            minimumSize: const Size(0, 32),
+                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                          ),
+                          onPressed: () => widget.controller
+                              .openReleasePage(update.url)
+                              .catchError((Object _) {}),
+                          child: const Text("What's new"),
+                        ),
+                        if (stage == _Stage.ready) ...[
+                          const SizedBox(height: 8),
+                          Text(readyText, style: muted),
                         ],
-                      ),
+                      ],
                     ),
                   ),
                 ),
-                // Footer: progress and buttons never scroll away.
-                if (stage == _Stage.downloading) ...[
-                  const SizedBox(height: 12),
-                  LinearProgressIndicator(value: progress),
-                  const SizedBox(height: 6),
-                  Text(
-                    'Downloading… ${(progress * 100).round()}%'
-                    '${asset == null ? '' : ' of ${(asset!.size / 1048576).toStringAsFixed(0)} MB'}',
-                    style: small,
+                switch (stage) {
+                  _Stage.downloading => Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      const SizedBox(height: 12),
+                      LinearProgressIndicator(value: progress),
+                      const SizedBox(height: 6),
+                      Text(
+                        'Downloading… ${(progress * 100).round()}%'
+                        '${asset == null ? '' : ' of ${(asset!.size / 1048576).toStringAsFixed(0)} MB'}',
+                        style: muted,
+                      ),
+                    ],
                   ),
-                ],
-                if (stage == _Stage.installing) ...[
-                  const SizedBox(height: 12),
-                  const LinearProgressIndicator(),
-                  const SizedBox(height: 6),
-                  Text(
-                    'Checking the download and starting the update…',
-                    style: small,
+                  _Stage.installing => const Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      SizedBox(height: 12),
+                      LinearProgressIndicator(),
+                      SizedBox(height: 6),
+                      Text(
+                        'Installing… ChessPilot will restart in a moment.',
+                        style: muted,
+                      ),
+                    ],
                   ),
-                ],
+                  _ => const SizedBox.shrink(),
+                },
                 if (buttons.isNotEmpty) ...[
-                  const SizedBox(height: 12),
+                  const SizedBox(height: 10),
                   Wrap(
                     alignment: WrapAlignment.end,
                     spacing: 8,

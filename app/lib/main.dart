@@ -110,7 +110,7 @@ class _PilotControlsState extends State<PilotControls> {
       children: [
         Expanded(
           child: Text(
-            'ChessPilot ${info.version} is available.',
+            'A new version of ChessPilot is ready.',
             style: const TextStyle(fontSize: 13),
           ),
         ),
