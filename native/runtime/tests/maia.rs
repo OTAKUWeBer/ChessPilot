@@ -145,6 +145,22 @@ fn converted_model_matches_reference_predictions() {
     let model = PathBuf::from(std::env::var_os("CHESSPILOT_MAIA_MODEL").unwrap());
     let runtime = PathBuf::from(std::env::var_os("CHESSPILOT_ORT").unwrap());
     assert_eq!(maia::sha256_file(&model).unwrap(), maia::MODEL_SHA256);
+    // An installed copy is reused without re-hashing, yet any change is still caught.
+    let dir = std::env::temp_dir().join(format!("chesspilot-maia-cache-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let copy = dir.join(maia::MODEL_FILE);
+    std::fs::copy(&model, maia::part_path(&copy)).unwrap();
+    assert!(maia::install_downloaded(&copy).unwrap());
+    assert!(maia::install_downloaded(&copy).unwrap());
+    std::fs::OpenOptions::new()
+        .append(true)
+        .open(&copy)
+        .and_then(|mut file| std::io::Write::write_all(&mut file, b"x"))
+        .unwrap();
+    assert!(!maia::install_downloaded(&copy).unwrap());
+    assert!(!copy.exists());
+    std::fs::remove_dir_all(&dir).unwrap();
     let mut maia = maia::MaiaModel::load(&model, &runtime).unwrap();
     let cases = fixture();
     let mut same = 0;

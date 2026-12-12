@@ -242,6 +242,20 @@ impl Session {
                 "url":crate::maia::MODEL_URL,"sha256":crate::maia::MODEL_SHA256,"size":crate::maia::MODEL_SIZE,"note":s.human_note},
             "analysis":s.analysis.as_ref().map(|a|json!({"best_move":a.best_move,"updated_fen":a.updated_fen,"depth":a.depth,"score":score(a.score),"stopped":a.stopped}))})
     }
+    /// Maia's model takes roughly 100-200 MB; free it while Stockfish is selected. Switching
+    /// back reloads it from disk in well under a second, with no download.
+    fn unload_unused_maia(&self, state: &mut State) {
+        if state.human {
+            return;
+        }
+        // try_lock: a running move holds the model; the operation's end retries.
+        if let Ok(mut model) = self.maia.try_lock() {
+            if model.take().is_some() {
+                log::info!(target:"maia", "Freed Maia while Stockfish is selected");
+            }
+            state.human_ready = false;
+        }
+    }
     pub fn configure(&self, args: &Value) -> Result<(), String> {
         let mut s = lock(&self.state);
         if self.closed.load(Ordering::Acquire) {
@@ -336,6 +350,7 @@ impl Session {
         }
         s.human = human;
         s.rating = rating;
+        self.unload_unused_maia(&mut s);
         s.error = None;
         s.game.color_indicator = color;
         sync_castling(&mut s);
@@ -411,6 +426,9 @@ impl Session {
                     std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| task(&session, id)))
                         .unwrap_or_else(|_| Err("Native operation panicked".into()));
                 let mut state = lock(&session.state);
+                // A switch to Stockfish during this operation could not free Maia while
+                // the operation held it; free it now.
+                session.unload_unused_maia(&mut state);
                 if session.generation.load(Ordering::Acquire) == id {
                     if let Err(error) = result {
                         log::error!(target:"session","{operation} generation {id} failed: {error}");
