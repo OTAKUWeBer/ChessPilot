@@ -61,7 +61,9 @@ Turn on **Auto** and it repeats this every time your opponent replies: it waits,
 | **Interface** | Window beside your board | Window beside your board | Movable floating overlay | Window beside your board |
 | **Offline after setup** | Yes | Yes | Yes | Yes |
 
-The macOS app is new in 3.2. GitHub's Mac machines build and test it, including screen capture, mouse control and both engines, but it has not yet been confirmed in real games on a real Mac; see [macOS install notes](docs/INSTALLING.md#macos-experimental). Not supported yet: iOS, and GNOME/KDE Wayland (portal) automation. See [platform evidence](docs/TESTING.md) for what has been tested and what is still open.
+**A note about the Mac version:** I don't own a Mac, so it has only been tested on GitHub's Mac machines, never in a real game. If you have a Mac, please give it a try and [tell me how it went](https://github.com/OTAKUWeBer/ChessPilot/issues). Bug reports, screenshots and fixes are all very welcome, and you'd be helping every Mac user who comes after you. Install steps are in the [macOS notes](docs/INSTALLING.md#macos-experimental).
+
+Not supported yet: iOS, and GNOME/KDE Wayland (portal) automation. See [platform evidence](docs/TESTING.md) for what has been tested and what is still open.
 
 ## Features
 

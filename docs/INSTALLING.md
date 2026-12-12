@@ -39,7 +39,7 @@ The setup EXE installs the supporting DLLs, model, data and licenses together. K
 
 ## macOS (experimental)
 
-The macOS app is **experimental**. It is built and tested automatically on GitHub's Mac machines, but real games on a real Mac have not been confirmed yet. Please [report](https://github.com/OTAKUWeBer/ChessPilot/issues) what works and what doesn't.
+The macOS app is **experimental**. I don't own a Mac, so it has only been tested on GitHub's Mac machines, never in a real game. If you have a Mac, please give it a try and [tell me how it went](https://github.com/OTAKUWeBer/ChessPilot/issues). Bug reports, screenshots and fixes are all very welcome, and you'd be helping every Mac user who comes after you.
 
 It is one universal app for Apple Silicon and Intel Macs on macOS 11 Big Sur or newer.
 
