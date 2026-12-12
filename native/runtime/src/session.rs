@@ -801,7 +801,7 @@ impl Session {
                             ),
                         };
                     use crate::controller::{self, Automation, Perception};
-                    let (settings, color, position, human, rating) = {
+                    let (settings, color, auto_color, position, human, rating) = {
                         let state = lock(&session.state);
                         if session.generation.load(Ordering::Acquire) != id {
                             return Ok(());
@@ -809,6 +809,7 @@ impl Session {
                         (
                             state.settings.clone(),
                             state.game.color_indicator,
+                            state.auto_color,
                             known_position(&state),
                             state.human,
                             state.rating,
@@ -820,10 +821,14 @@ impl Session {
                         capture,
                         reader: vision.as_mut().ok_or("Board detector is unavailable")?,
                     };
-                    let color = match color {
-                        Some(color) => color,
-                        None => match session.find_color(id, &mut source)? {
-                            Some(color) => color,
+                    // With Auto, every run looks again: a new game may have started
+                    // without New game, with the player on the other side.
+                    let (color, position) = match (color, auto_color) {
+                        (Some(color), false) => (color, position),
+                        (None, false) => return Err("Choose your color first".into()),
+                        (current, true) => match session.find_color(id, &mut source, current)? {
+                            Some(found) if Some(found) == current => (found, position),
+                            Some(found) => (found, None),
                             None => return Ok(()),
                         },
                     };
@@ -925,17 +930,43 @@ impl Session {
     ))]
     /// Reads the board once and takes the side at the bottom as the player's color.
     /// `None` when this run was replaced meanwhile.
+    /// An unclear board keeps a color already found; with none yet, it asks.
     fn find_color(
         &self,
         id: u64,
         source: &mut impl crate::controller::BoardSource,
+        current: Option<Color>,
     ) -> Result<Option<Color>, String> {
         let raw = source.raw(&self.cancelled)?;
-        let color = chesspilot_core::detection::bottom_color(&raw.boxes)?
-            .ok_or("Couldn't tell your color from the board. Choose White or Black instead")?;
+        let color = match (
+            chesspilot_core::detection::bottom_color(&raw.boxes)?,
+            current,
+        ) {
+            (Some(found), _) => found,
+            (None, Some(current)) => return Ok(Some(current)),
+            (None, None) => {
+                return Err(
+                    "Couldn't tell your color from the board. Choose White or Black instead".into(),
+                )
+            }
+        };
+        if Some(color) == current {
+            return Ok(Some(color));
+        }
         let mut state = lock(&self.state);
         if self.generation.load(Ordering::Acquire) != id {
             return Ok(None);
+        }
+        if current.is_some() {
+            // The board turned around: a new game, so forget the old one.
+            log::info!(target:"game", "The board now shows the other side; starting a new game");
+            state.game_result = None;
+            state.game.last_fen.clear();
+            state.game.last_fen_by_color = [None, None];
+            state.game.geometry = None;
+            state.history_valid = false;
+            state.confirmed_source = None;
+            state.analysis = None;
         }
         state.game.color_indicator = Some(color);
         sync_castling(&mut state);

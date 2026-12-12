@@ -245,7 +245,8 @@ class PhoneOverlay(private val service: AccessibilityService) {
         }
         header.addView(information,LinearLayout.LayoutParams(0,-2,1f))
         // Same row as the text, so the panel does not grow over the board.
-        side=button("W/B","Your color") {nextColor()}.apply {textSize=12f}
+        // Fixed size: with large system text, "Auto" would be cut off in the small button.
+        side=button("W/B","Your color") {nextColor()}.apply {setTextSize(android.util.TypedValue.COMPLEX_UNIT_DIP,12f)}
         header.addView(side,LinearLayout.LayoutParams(dp(44),dp(40)).apply {gravity=Gravity.CENTER_VERTICAL})
         header.addView(button("−","Collapse controls") {toggle()}.apply {
             textSize=22f;setTypeface(null,Typeface.NORMAL);backgroundTintList=ColorStateList.valueOf(Color.TRANSPARENT)

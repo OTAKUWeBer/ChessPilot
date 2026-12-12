@@ -407,6 +407,27 @@ void main() {
     expect(find.text('Depth: 16'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
+  testWidgets('The color choices fit a small phone with large text', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(320, 640);
+    tester.view.devicePixelRatio = 1;
+    tester.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    final controller = PilotController()..initialize(initializeEngine: false);
+    addTearDown(() async {
+      await controller.close();
+      controller.dispose();
+    });
+    await tester.pumpWidget(ChessPilotApp(controller: controller));
+    for (final label in ['Auto', 'White', 'Black']) {
+      expect(find.text(label), findsOneWidget);
+    }
+    // A layout overflow is reported as an exception.
+    expect(tester.takeException(), isNull);
+  });
   testWidgets('Auto color waits for the board and Esc returns to the picker', (
     tester,
   ) async {

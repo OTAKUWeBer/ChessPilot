@@ -928,7 +928,7 @@ class _PilotControlsState extends State<PilotControls> {
                         'Find your color from the board when you press Play',
                     child: FilledButton(
                       onPressed: () => selectColor('Auto'),
-                      child: const Text('Auto'),
+                      child: const FittedBox(child: Text('Auto')),
                     ),
                   ),
                 ),
@@ -936,14 +936,14 @@ class _PilotControlsState extends State<PilotControls> {
                 Expanded(
                   child: FilledButton.tonal(
                     onPressed: () => selectColor('White'),
-                    child: const Text('White'),
+                    child: const FittedBox(child: Text('White')),
                   ),
                 ),
                 const SizedBox(width: 8),
                 Expanded(
                   child: FilledButton.tonal(
                     onPressed: () => selectColor('Black'),
-                    child: const Text('Black'),
+                    child: const FittedBox(child: Text('Black')),
                   ),
                 ),
               ],
