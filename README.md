@@ -6,7 +6,7 @@
 
 <p align="center">
   <b>Your chess app shows the move. ChessPilot plays it.</b><br />
-  An offline chess assistant that reads the board on your screen, asks Stockfish, and plays the move for you.
+  An offline chess assistant that reads the board on your screen, asks Stockfish for the best move or Maia for a human-like one, and plays it for you.
 </p>
 
 <p align="center">
@@ -20,6 +20,7 @@
   <a href="docs/INSTALLING.md#windows-x64"><img src="https://img.shields.io/badge/Windows-0078D6?style=for-the-badge" alt="Windows installation" /></a>
   <a href="docs/INSTALLING.md#linux-x64"><img src="https://img.shields.io/badge/Linux-FCC624?style=for-the-badge&amp;logo=linux&amp;logoColor=black" alt="Linux installation" /></a>
   <a href="docs/INSTALLING.md#android"><img src="https://img.shields.io/badge/Android-3DDC84?style=for-the-badge&amp;logo=android&amp;logoColor=black" alt="Android installation" /></a>
+  <a href="docs/INSTALLING.md#macos-experimental"><img src="https://img.shields.io/badge/macOS-experimental-555555?style=for-the-badge&amp;logo=apple&amp;logoColor=white" alt="macOS installation (experimental)" /></a>
   <a href="native/"><img src="https://img.shields.io/badge/core-Rust-CE422B?style=for-the-badge&amp;logo=rust&amp;logoColor=white" alt="Rust core" /></a>
   <a href="app/lib/"><img src="https://img.shields.io/badge/UI-Flutter-02569B?style=for-the-badge&amp;logo=flutter&amp;logoColor=white" alt="Flutter interface" /></a>
 </p>
@@ -53,14 +54,14 @@ Turn on **Auto** and it repeats this every time your opponent replies: it waits,
 
 | | Windows | Linux | Android | macOS (experimental) |
 | --- | --- | --- | --- | --- |
-| **Packages** | Setup EXE or portable bundle | Portable executable, AppImage, DEB or `.run` installer | ARMv7, ARM64, x86-64 or universal APK | Universal app (Apple Silicon and Intel) |
+| **Packages** | Setup EXE or portable bundle | Portable executable, AppImage, DEB or `.run` installer | ARMv7, ARM64, x86-64 or universal APK | DMG disk image with one universal app (Apple Silicon and Intel) |
 | **Requires** | x64 | x64 with X11, or a wlroots Wayland compositor with `grim` | Android 7.0+ (API 24) | macOS 11+ |
 | **Reads the board with** | Native screen capture | X11/XTEST or `grim` | Whole-display sharing | Main-display capture (Screen Recording permission) |
 | **Plays moves with** | Mouse click or drag | Mouse click or drag | Touch-control service | Mouse click or drag (Accessibility permission) |
 | **Interface** | Window beside your board | Window beside your board | Movable floating overlay | Window beside your board |
 | **Offline after setup** | Yes | Yes | Yes | Yes |
 
-The macOS app is new and not yet confirmed on a real Mac; see [macOS install notes](docs/INSTALLING.md#macos-experimental). Not supported yet: iOS, and GNOME/KDE Wayland (portal) automation. See [platform evidence](docs/TESTING.md) for what has been tested and what is still open.
+The macOS app is new in 3.2. GitHub's Mac machines build and test it, including screen capture, mouse control and both engines, but it has not yet been confirmed in real games on a real Mac; see [macOS install notes](docs/INSTALLING.md#macos-experimental). Not supported yet: iOS, and GNOME/KDE Wayland (portal) automation. See [platform evidence](docs/TESTING.md) for what has been tested and what is still open.
 
 ## Features
 
@@ -94,7 +95,7 @@ See the [3.2.0 release notes](docs/releases/3.2.0.md) for download choices, upgr
 ## Install
 
 1. Download your package from [**GitHub Releases**](https://github.com/OTAKUWeBer/ChessPilot/releases/latest).
-2. Follow the [installation and first-launch guide](docs/INSTALLING.md). It covers choosing the right package, Windows setup/portable use, Linux sessions, Android permissions, and updating/uninstalling.
+2. Follow the [installation and first-launch guide](docs/INSTALLING.md). It covers choosing the right package, Windows setup/portable use, the macOS disk image and permissions, Linux sessions, Android permissions, the one-time Maia download, and updating/uninstalling.
 
 > [!TIP]
 > **Android install blocked or touch control greyed out?** Follow the [Play Protect and touch-control steps](docs/INSTALLING.md#android-installation-and-restricted-settings). Menu names vary by phone; opening App info from the main Settings app list can show a menu that shortcuts hide.
@@ -109,7 +110,7 @@ Linux packages include Flutter, Rust, ONNX Runtime, the model and GTK dependenci
 
 Development desktop packages are also available from [successful Rust + Flutter builds](https://github.com/OTAKUWeBer/ChessPilot/actions/workflows/native.yml?query=branch%3Amain). The download badge totals published release assets across all versions; it does not count CI artifact downloads.
 
-Windows installers are currently unsigned, and Android release builds currently use the developer's local debug key.
+Windows installers are currently unsigned, the macOS app is ad-hoc signed but not notarized (approve its first launch in Privacy & Security), and Android release builds currently use the developer's local debug key.
 
 </details>
 
@@ -188,8 +189,8 @@ Use [BUILDING.md](docs/BUILDING.md) for pinned SDKs, prerequisites for every pla
 | Guide | Contents |
 | --- | --- |
 | [Installation](docs/INSTALLING.md) | Packages, first launch, permissions, updates and uninstall |
-| [Building](docs/BUILDING.md) | Windows, Linux/Arch and Android source builds |
-| [Engine settings](docs/ENGINE_CONFIG.md) | Defaults and optional Stockfish configuration |
+| [Building](docs/BUILDING.md) | Windows, Linux/Arch, macOS and Android source builds |
+| [Engine settings](docs/ENGINE_CONFIG.md) | Defaults, optional Stockfish configuration and how Maia uses it |
 | [Architecture](docs/ENGINEERING.md) | Runtime pipeline and platform boundaries |
 | [Testing](docs/TESTING.md) | Checks, recorded physical evidence and remaining cases |
 | [Releases](docs/RELEASING.md) | One-command version updates and distribution checks |
@@ -206,9 +207,9 @@ Source: [Rust core and runtime](native/) · [Flutter interface](app/lib/) · [An
 
 Checks cover domain rules, reference fixtures, engine failure/recovery/shutdown, actual inference, controller transitions, native buffer ownership, configuration, diagnostics, installers and platform adapters. Integration checks that need an engine, display or network are explicit opt-ins.
 
-The build-and-tests badge covers Rust formatting, Clippy, native tests, Flutter analysis/tests, desktop builds and model inference checks on Windows/Linux. CodeFactor shows its separate static-analysis grade for `main`; a dash means no grade is available yet. Neither badge represents test coverage or certification of every device.
+The build-and-tests badge covers Rust formatting, Clippy, native tests, Flutter analysis/tests, desktop builds, model inference and Maia checks on Windows, Linux and macOS, plus all Android APK builds. CodeFactor shows its separate static-analysis grade for `main`; a dash means no grade is available yet. Neither badge represents test coverage or certification of every device.
 
-Remaining release gates include production signing, clean-install/distribution review, longer memory/performance/security testing, more monitor/phone coverage, physical phone castling/promotions/rotation/revocation cases, and non-wlroots portal support. A successful build does not cover every device or runtime case. See [Android evidence](docs/TESTING.md#android-physical-device-evidence), [Linux checks](docs/TESTING.md#linux-capture-and-gameplay) and [desktop packaging](docs/BUILDING.md).
+Remaining release gates include production signing (Windows, Android, and an Apple Developer ID with notarization for macOS), real-game testing on a physical Mac (including Retina and multiple displays), Maia on a physical phone, clean-install/distribution review, longer memory/performance/security testing, more monitor/phone coverage, physical phone castling/promotions/rotation/revocation cases, and non-wlroots portal support. A successful build does not cover every device or runtime case. See [Android evidence](docs/TESTING.md#android-physical-device-evidence), [Linux checks](docs/TESTING.md#linux-capture-and-gameplay) and [desktop packaging](docs/BUILDING.md).
 
 </details>
 
