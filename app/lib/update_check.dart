@@ -3,7 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 
 /// This build's version. A test keeps it equal to pubspec.yaml.
-const appVersion = '3.2.0';
+const appVersion = '3.3.0';
 
 /// Only the latest published release is read; drafts and prereleases are skipped by GitHub.
 const releasesApi =
