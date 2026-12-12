@@ -708,11 +708,30 @@ pub fn play_position(
     };
     let known_position = reconciled.as_ref().or(known_position);
     progress(Progress::Status("Analyzing board..."));
-    let original = observe(source, input, color, cancelled)?;
+    let mut original = observe(source, input, color, cancelled)?;
     let canonical_fen = if let Some(known) = known_position {
-        validate_known(known, &original)?;
-        if placement(&known.fen) != placement(&original.board.fen) {
-            return Err(PlayError::PositionChanged);
+        // One odd frame (a piece still sliding, or a capture a frame behind) shouldn't stop
+        // Auto: look again a few times, and give up only if the board really changed.
+        let mut attempts = 1;
+        loop {
+            let result = validate_known(known, &original).and_then(|()| {
+                if placement(&known.fen) == placement(&original.board.fen) {
+                    Ok(())
+                } else {
+                    Err(PlayError::PositionChanged)
+                }
+            });
+            match result {
+                Ok(()) => break,
+                Err(PlayError::PositionChanged | PlayError::GeometryChanged)
+                    if attempts < config::MAX_CONSECUTIVE_FAILURES =>
+                {
+                    attempts += 1;
+                    input.wait(Duration::from_millis(200), cancelled)?;
+                    original = observe(source, input, color, cancelled)?;
+                }
+                Err(error) => return Err(error),
+            }
         }
         let fields: Vec<_> = known.fen.split_whitespace().collect();
         if fields.len() != 6 || fields[1] != color.fen() {
@@ -923,6 +942,7 @@ fn wait_for_reply(
                     PlayError::Detection(_)
                         | PlayError::HistoryMismatch
                         | PlayError::PositionChanged
+                        | PlayError::GeometryChanged
                 ) =>
             {
                 failures += 1;

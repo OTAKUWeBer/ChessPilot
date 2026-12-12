@@ -626,12 +626,15 @@ fn auto_ignores_the_three_pixel_detector_jitter_seen_in_the_windows_log() {
 #[test]
 fn auto_rejects_changed_source_geometry_or_stale_frames_before_input() {
     for case in 0..3 {
-        let mut source = Source::new(&[E4]);
-        let current = source.positions[0].as_mut().unwrap();
-        match case {
-            0 => current.source.x += 1,
-            1 => current.board.geometry.x += 8.,
-            _ => current.captured_at = Instant::now() - Duration::from_secs(4),
+        // A change that lasts, unlike one odd frame, still stops Auto.
+        let mut source = Source::new(&[E4, E4, E4]);
+        for current in source.positions.iter_mut() {
+            let current = current.as_mut().unwrap();
+            match case {
+                0 => current.source.x += 1,
+                1 => current.board.geometry.x += 8.,
+                _ => current.captured_at = Instant::now() - Duration::from_secs(4),
+            }
         }
         let mut input = Input::default();
         let mut engine = HistoryEngine::new(E5, "g1f3", NF3);
@@ -655,6 +658,40 @@ fn auto_rejects_changed_source_geometry_or_stale_frames_before_input() {
         assert!(input.events.is_empty());
         assert_eq!(engine.analyzed, 0);
     }
+}
+#[test]
+fn auto_looks_again_after_one_shifted_or_outdated_frame() {
+    // Seen on a Mac: a frame taken while the opponent's piece was still sliding found the
+    // board a few pixels off, and a frame right after the reply still showed the old board.
+    // Neither may stop Auto when the next look is fine.
+    let mut source = Source::new(&[E5, E5, E5, E4, E5, E5, NF3]);
+    source.positions[0].as_mut().unwrap().board.geometry.x += 8.;
+    let mut input = Input::default();
+    let mut engine = HistoryEngine::new(E5, "g1f3", NF3);
+    engine.replies.push((E4.into(), E5.into(), E5.into()));
+    let flag = AtomicBool::new(false);
+    let mut confirmed = Vec::new();
+    let result = controller::auto_play(
+        &mut source,
+        &mut input,
+        &mut engine,
+        AutoRequest {
+            settings: &Settings::default(),
+            color: Color::White,
+            position: Some(known(E4)),
+        },
+        &flag,
+        |event| {
+            if let Progress::Played(outcome) = event {
+                confirmed.push(outcome.confirmed_fen.unwrap());
+                flag.store(true, Ordering::Release);
+            }
+        },
+    );
+    assert!(matches!(result, Err(PlayError::Stopped)), "{result:?}");
+    assert_eq!(confirmed, [NF3]);
+    assert_eq!(input.events.len(), 1);
+    assert_eq!(source.reads, 7);
 }
 #[test]
 fn auto_recovers_from_missing_and_partial_frames_before_one_legal_reply() {
