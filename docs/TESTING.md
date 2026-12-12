@@ -14,6 +14,23 @@ cargo test --manifest-path native/Cargo.toml --workspace --locked
 
 After building the desktop runtime, run `flutter analyze` and `flutter test` from `app/`. `CHESSPILOT_LIBRARY_PATH` selects an explicit runtime library. Optional tests use `CHESSPILOT_STOCKFISH`, `CHESSPILOT_MODEL` and `CHESSPILOT_ORT`; each ignored test explains its prerequisites. Run input tests only against their owned, unobstructed fixture window.
 
+## Maia human mode
+
+Unit tests in `native/runtime/tests/maia.rs` check the board encoding against Maia-2's own preprocessing on 44 reference positions (Black to move, en passant, castling, promotion), the move vocabulary and rating bands, odds and sampling, the blunder check, the opening rule and safe installation of the download. Two ignored tests need the real model:
+
+```sh
+CHESSPILOT_MAIA_MODEL=/path/to/maia2-rapid.onnx CHESSPILOT_ORT=/path/to/onnxruntime-library \
+  cargo test --manifest-path native/Cargo.toml --release --test maia -- --ignored --nocapture --test-threads 1
+```
+
+They compare the converted model with reference predictions and play Human mode against real Stockfish (legal, varied moves; no first moves such as Na3 or g4; correct game-over handling). `CHESSPILOT_STOCKFISH` selects an engine, otherwise one is downloaded into a temporary folder. In `app/`, `CHESSPILOT_MAIA_LIVE=1 flutter test test/maia_live_test.dart` downloads the published model through the app controller, checks its size and license notice, and confirms switching engines does not download it again.
+
+Desktop CI runs all of these on Windows, Linux and macOS. Maia has not yet been checked on a physical Android phone.
+
+## macOS (experimental)
+
+The `Desktop (macOS, experimental)` CI job builds the universal app, runs the native and Flutter tests, real ONNX inference, Human mode and the Stockfish download, and then probes the runner's real display: the 3.2.0 build captured 1024×768 pixels at scale 1 and moved the pointer to the requested pixels. Click, Drag and Auto use the same tested input sequencing as Windows and Linux. A full game on a physical Mac, a Retina display (scale 2) and multi-display setups have not been confirmed; only the main display is read. Run the probe on a real Mac with the command in [BUILDING.md](BUILDING.md#macos-experimental).
+
 ## Windows and desktop packaging
 
 ### Isolated packaging check

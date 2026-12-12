@@ -16,6 +16,10 @@ setoption name Hash value 256
 
 Hash is megabytes, not total application memory. Choose threads for the device's available CPU/thermal budget; phones can throttle under sustained load. Set Threads before Hash. Do not replace a tuned existing config just to copy these defaults.
 
+## Maia and these settings
+
+For play that feels human, choose **Maia** in the app rather than lowering Stockfish's `Skill Level` or `UCI_Elo`: Maia predicts the moves real players at a chosen rating make. These settings still apply in Maia mode, because Stockfish supplies the legal moves and the quick blunder check (depth 12 on desktop, 10 on Android).
+
 ## Optional settings
 
 | Setting | Purpose | Notes |
