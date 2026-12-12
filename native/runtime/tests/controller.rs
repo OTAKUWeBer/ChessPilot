@@ -479,9 +479,9 @@ fn unchanged_auto_frames_and_stop_do_not_search_or_move() {
 }
 
 #[test]
-fn manual_play_waits_for_a_legal_opponent_reply_instead_of_queueing_a_premove() {
+fn manual_play_answers_a_legal_reply_already_on_the_board() {
     let seed = rights(E4, "KQkq");
-    let mut source = Source::new(&[&seed, E5, E5, E5, E5, NF3]);
+    let mut source = Source::new(&[E5, E5, E5, E5, NF3]);
     let mut input = Input::default();
     let mut engine = HistoryEngine::new(E5, "g1f3", NF3);
     engine.replies.push((seed.clone(), E5.into(), E5.into()));
@@ -508,17 +508,45 @@ fn manual_play_waits_for_a_legal_opponent_reply_instead_of_queueing_a_premove() 
     assert_eq!(engine.analyzed, 1);
     assert_eq!(engine.reconciled, 1);
     assert_eq!(input.events.len(), 1);
-    assert_eq!(source.reads, 6);
+    assert_eq!(source.reads, 5);
     assert!(input.waits.contains(&Duration::from_millis(900)));
 }
 
 #[test]
+fn manual_play_before_the_opponent_moves_says_so_instead_of_waiting_or_premoving() {
+    let seed = rights(E4, "KQkq");
+    let mut source = Source::new(&[&seed]);
+    let mut input = Input::default();
+    let mut engine = HistoryEngine::new(E5, "g1f3", NF3);
+    let mut statuses = Vec::new();
+    let result = controller::play_position(
+        &mut source,
+        &mut input,
+        &mut engine,
+        controller::PlayRequest {
+            settings: &Settings::default(),
+            color: Color::White,
+            known_position: Some(&known(&seed)),
+        },
+        &AtomicBool::new(false),
+        |event| {
+            if let Progress::Status(status) = event {
+                statuses.push(status)
+            }
+        },
+    );
+    assert!(matches!(result, Err(PlayError::OpponentToMove)));
+    assert!(!statuses.contains(&"Waiting for opponent..."));
+    assert_eq!(source.reads, 1);
+    assert_eq!(engine.analyzed, 0);
+    assert_eq!(engine.reconciled, 0);
+    assert!(input.events.is_empty());
+}
+
+#[test]
 fn early_manual_play_can_be_stopped_without_searching_or_sending_input() {
-    let mut source = Source::new(&[E4, E4]);
-    let mut input = Input {
-        stop_after_wait: Some(2),
-        ..Input::default()
-    };
+    let mut source = Source::new(&[E4]);
+    let mut input = Input::default();
     let mut engine = HistoryEngine::new(E5, "g1f3", NF3);
     let baseline = known(E4);
     let result = controller::play_position(
@@ -530,7 +558,8 @@ fn early_manual_play_can_be_stopped_without_searching_or_sending_input() {
             color: Color::White,
             known_position: Some(&baseline),
         },
-        &AtomicBool::new(false),
+        // Stop was pressed before the board was read.
+        &AtomicBool::new(true),
         |_| {},
     );
     assert!(matches!(result, Err(PlayError::Stopped)));

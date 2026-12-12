@@ -702,7 +702,12 @@ impl Session {
                 state.status = "Playing move...".into();
             }
             Progress::Analysis(depth, score) => {
-                state.status = format!("Processing... Depth {depth}/{target_depth}");
+                // In Maia mode the depth belongs to Stockfish's quick check, not the choice.
+                state.status = if state.human {
+                    "Maia is choosing a move...".into()
+                } else {
+                    format!("Processing... Depth {depth}/{target_depth}")
+                };
                 state.analysis = Some(Analysis {
                     best_move: None,
                     updated_fen: None,
@@ -761,6 +766,8 @@ impl Session {
                     );
                 }
             }
+            // The Maia note describes the previous move; clear it for the new one.
+            lock(&self.state).human_note = None;
             self.launch(
                 if automatic { "auto" } else { "play" },
                 move |session, id| {
@@ -875,6 +882,11 @@ impl Session {
                     match result {
                         Ok(Some(outcome)) => played(&mut state, outcome),
                         Ok(None) => Ok(()),
+                        // Not a failure: tell the user and keep the game history.
+                        Err(error @ crate::controller::PlayError::OpponentToMove) => {
+                            state.status = error.to_string();
+                            Ok(())
+                        }
                         Err(error) => {
                             move_failed(&mut state, &error);
                             Err(error.to_string())

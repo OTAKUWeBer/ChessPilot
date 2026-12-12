@@ -171,6 +171,8 @@ pub enum PlayError {
     Input(InputError),
     VerificationFailed,
     HistoryMismatch,
+    /// Manual Play found the board unchanged since our last move: nothing to answer yet.
+    OpponentToMove,
 }
 impl fmt::Display for PlayError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
@@ -194,6 +196,10 @@ impl fmt::Display for PlayError {
             Self::HistoryMismatch => write!(
                 f,
                 "Board does not match one legal reply; resynchronize before Auto"
+            ),
+            Self::OpponentToMove => write!(
+                f,
+                "Your opponent hasn't moved yet. Press Play after they move"
             ),
         }
     }
@@ -662,7 +668,9 @@ pub fn play_position(
                 source: known.source,
             });
         }
-        progress(Progress::Status("Waiting for opponent..."));
+        // Manual Play looks once: answer the reply if it is on the board, otherwise stop
+        // and say so. Only Auto keeps waiting for the opponent.
+        progress(Progress::Status("Checking for your opponent's move..."));
         let position = wait_for_reply(
             source,
             input,
@@ -673,6 +681,7 @@ pub fn play_position(
                 position: Some(known.clone()),
             },
             cancelled,
+            false,
         )?;
         check(cancelled)?;
         progress(Progress::Observed(position.clone()));
@@ -842,6 +851,7 @@ fn wait_for_reply(
     engine: &mut impl History,
     request: &AutoRequest<'_>,
     cancelled: &AtomicBool,
+    keep_waiting: bool,
 ) -> Result<KnownPosition, PlayError> {
     let known = request
         .position
@@ -882,6 +892,7 @@ fn wait_for_reply(
         })();
         match observation {
             Ok(Some(position)) => return Ok(position),
+            Ok(None) if !keep_waiting => return Err(PlayError::OpponentToMove),
             Ok(None) => {
                 failures = 0;
                 input.wait(
@@ -935,7 +946,7 @@ pub fn auto_play(
                     return Ok(());
                 }
                 progress(Progress::Status("Waiting for opponent..."));
-                let reply = wait_for_reply(source, input, engine, &request, cancelled)?;
+                let reply = wait_for_reply(source, input, engine, &request, cancelled, true)?;
                 check(cancelled)?;
                 progress(Progress::Observed(reply.clone()));
                 request.position = Some(reply);
