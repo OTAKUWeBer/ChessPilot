@@ -153,6 +153,12 @@ All require Android 7 / API 24 or newer. Flutter release builds do not support 3
 
 Opening the dashboard or dragging the controls pauses automation. **Stop** pauses moves; **Exit** also ends sharing and closes the engine. After capture loss, screen lock or display changes, reconnect screen sharing rather than expecting old permission tokens to be reused.
 
+#### Apps that block screen capture
+
+Some chess apps block screenshots and screen sharing on certain screens. The chess.com app, for example, does this during live online games. Android then gives every screen recorder a black image of that app, ChessPilot included, so ChessPilot can't see the board and can't play there.
+
+ChessPilot can't change this. The block is enforced by Android for the chess app, and getting around it would need a rooted phone, which ChessPilot doesn't support. Use ChessPilot where the app allows screen capture: games against bots, analysis and practice positions. If a site blocks capture in a mode, treat that as its rule for that mode.
+
 **Update:** install the newer APK over the existing app using the same signing key; settings are preserved. An APK signed with a different key cannot update the installed app. Use a matching publisher build instead of uninstalling just to work around a key mismatch. **Uninstall:** Android removes the app and its private settings; export anything you need first.
 
 ### Android installation and restricted settings

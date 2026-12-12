@@ -129,6 +129,8 @@ A screenshot cannot show earlier castling or en-passant history, so start on you
 
 > [!NOTE]
 > ChessPilot is made for practice, analysis and games against bots. Follow the rules of any site you play on.
+>
+> On Android, some chess apps block screen capture in certain modes, such as live online games in the chess.com app. ChessPilot can't read the board there, and there's no workaround on a normal phone. [More about this](docs/INSTALLING.md#apps-that-block-screen-capture).
 
 ### Desktop shortcuts
 
@@ -171,6 +173,7 @@ Android uses density-independent sizes: a **48 dp** movable bubble and a **216 d
 - **Board not detected:** keep it visible, 2D and clear of overlays. Refinement runs automatically; a board too small to read still fails safely.
 - **Android install or touch control blocked:** see the [Play Protect and restricted-settings guide](docs/INSTALLING.md#android-installation-and-restricted-settings). Other APK architectures do not remove these platform restrictions.
 - **Capture unavailable:** check the platform capability/permission explanation. On Android, unlock and restart whole-display sharing after capture is lost.
+- **Black board on Android, or no board found in one app only:** that app blocks screen capture on that screen. The chess.com app does this in live online games. Android enforces it, and there's nothing ChessPilot can do on a normal phone. See [apps that block screen capture](docs/INSTALLING.md#apps-that-block-screen-capture).
 - **Engine setup fails:** use a writable app folder and a working connection, or put a compatible offline Stockfish executable beside the desktop app.
 - **Play disabled:** choose a color, finish setup, stop Auto, or choose New game after the game ends.
 - **Need details:** open Help/Shortcuts → Diagnostics / logs. Android can share logs through its share menu.
