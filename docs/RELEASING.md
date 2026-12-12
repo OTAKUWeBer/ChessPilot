@@ -17,6 +17,19 @@ Product docs use version-neutral output paths, and the README release badge read
 
 The README CodeFactor badge explicitly targets `main`. In CodeFactor repository Settings, choose `main` as the default branch, and enable its inspection under Branches. GitHub branch renaming alone does not establish that CodeFactor is analyzing the new application. Check that its latest reviewed revision matches the intended source before citing a grade; GitHub CI remains the build/test gate.
 
+## Publishing a release
+
+1. Bump the version with the command above, add `docs/releases/VERSION.md` (its first heading becomes the release title) and update the README's What's new.
+2. Push to `main` and wait for **Rust and Flutter desktop** to pass. It builds and tests every package, Android included.
+3. Tag that commit and push the tag:
+
+```sh
+git tag v3.2.0
+git push origin v3.2.0
+```
+
+The **Publish release** workflow then reuses the packages from that main build (later docs-only commits are fine), gives them their release names, re-signs the Android APKs with the maintainer key, checks the certificate and every APK, and publishes the release with the notes as the latest. To retry, run it from the Actions tab with the tag. It needs three repository secrets: `ANDROID_KEYSTORE_BASE64` (the keystore, base64-encoded), `ANDROID_KEYSTORE_PASSWORD` and `ANDROID_KEY_ALIAS`. The expected certificate digest is in the workflow; change it only for a planned key migration.
+
 ## Before publishing a stable release
 
 Run the checks in [the engineering guide](ENGINEERING.md), build all intended platforms using [the build guide](BUILDING.md), and verify the packaged model and complete payload. Desktop CI builds Windows/Linux bundles, checks real inference and validates both desktop installers. Android release assembly must also pass on the release host.
@@ -27,7 +40,7 @@ Build all intended platforms from the release revision. Linux release artifacts 
 
 Build Android variants with `tool/build_android.ps1`; it checks that every APK has all native components for its declared ABIs. APK variants must share the same signing identity. Packaging changes do not prove that Google Play Protect or manufacturer-specific accessibility restrictions are resolved; complete device acceptance before publishing.
 
-Every push to `main` builds Android in CI. The Android job creates all four candidate APKs and verifies their payloads using a temporary runner development key. Do not publish these directly: re-sign each with the retained maintainer key locally using `apksigner sign --out FINAL_APK --ks PRIVATE_KEYSTORE INPUT_APK`, then rerun `tool/test_android_packages.ps1` on the final directory. Compare the final certificate SHA-256 to the existing release before accepting an update build. Keep private keys out of CI artifacts. A freshly generated runner key cannot update the installed release.
+Every push to `main` builds Android in CI. The Android job creates all four candidate APKs and verifies their payloads using a temporary runner development key. Do not publish these directly: the release workflow re-signs them with the maintainer key and reruns `tool/test_android_packages.ps1`. To do it by hand instead, use `apksigner sign --out FINAL_APK --ks PRIVATE_KEYSTORE INPUT_APK` and run the same check on the final directory. Compare the final certificate SHA-256 to the existing release before accepting an update build. Keep private keys out of CI artifacts. A freshly generated runner key cannot update the installed release.
 
 Keep local artifacts under ignored `dist/VERSION/windows`, `dist/VERSION/linux` and `dist/VERSION/android` folders. An imported package is a build candidate until its checksum, architecture, version, library baseline and payload have been checked. Published asset names must match the release revision and version. The source remains in Git; binaries belong in GitHub Releases.
 

@@ -1,0 +1,129 @@
+name: Publish release
+
+# Push a tag such as v3.2.0 (matching app/pubspec.yaml) to publish a release. The job
+# reuses the packages that the "Rust and Flutter desktop" workflow already built and
+# tested for main, re-signs the Android APKs with the maintainer key so they update
+# earlier releases, checks everything, and publishes the notes in docs/releases/.
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing tag to publish, for example v3.2.0
+        required: true
+
+permissions:
+  contents: write
+  actions: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 30
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: ${{ inputs.tag || github.ref_name }}
+      # Certificate shared by every published APK since 3.0.0; updates must keep it.
+      ANDROID_CERT_SHA256: 90b3bcdda1b140a50e3199d72f343db741a7253277667b0189e329adbc556b40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.TAG }}
+          fetch-depth: 0
+
+      - name: Check the tag matches the app version
+        id: version
+        run: |
+          version="$(sed -nE 's/^version: *([0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?)\+[0-9]+.*/\1/p' app/pubspec.yaml)"
+          test "v$version" = "$TAG" || { echo "::error::Tag $TAG does not match app version $version"; exit 1; }
+          test -f "docs/releases/$version.md" || { echo "::error::Missing docs/releases/$version.md"; exit 1; }
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      - name: Find the tested main build for this tag
+        id: build
+        run: |
+          # Newest successful main build whose commit is this tag or an ancestor, with no
+          # build-relevant change in between (later docs-only commits are fine).
+          tag_sha="$(git rev-parse HEAD)"
+          for row in $(gh run list --workflow native.yml --branch main --status success --limit 30 --json databaseId,headSha --jq '.[]|"\(.databaseId):\(.headSha)"'); do
+            id="${row%%:*}"; sha="${row#*:}"
+            git merge-base --is-ancestor "$sha" "$tag_sha" || continue
+            changed="$(git diff --name-only "$sha" "$tag_sha" | grep -E '^(app/|native/|tool/|packaging/|assets/|engine_config\.txt$|LICENSE$|\.gitattributes$|\.github/workflows/native\.yml$)' || true)"
+            if [ -z "$changed" ]; then
+              artifacts="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$id/artifacts" --jq '[.artifacts[]|select(.expired|not)|.name]|join(" ")')"
+              case " $artifacts " in *" ChessPilot-android-candidates "*) ;; *) continue ;; esac
+              echo "Using run $id at $sha"
+              echo "run=$id" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+          done
+          echo "::error::No successful main build with Android packages matches $TAG. Push to main, wait for CI, then re-run this workflow."
+          exit 1
+
+      - name: Download the packages
+        run: gh run download "${{ steps.build.outputs.run }}" --dir dl
+
+      - name: Install Android build tools
+        run: |
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'build-tools;36.0.0' > /dev/null
+          echo "$ANDROID_HOME/build-tools/36.0.0" >> "$GITHUB_PATH"
+
+      - name: Collect and name the release files
+        env:
+          V: ${{ steps.version.outputs.version }}
+        run: |
+          mkdir -p out apk-in
+          pick() { # exactly one file with this name, copied to out/ under the release name
+            found="$(find dl -type f -name "$1")"
+            test "$(printf '%s\n' "$found" | grep -c .)" = 1 || { echo "::error::Expected one $1, found: $found"; exit 1; }
+            cp "$found" "$2/${3:-$1}"
+          }
+          pick "ChessPilot-$V-windows-x64-setup.exe" out
+          pick "ChessPilot-windows-x64.zip" out "ChessPilot-$V-windows-x64-portable.zip"
+          pick "ChessPilot-$V-macos-universal-experimental.dmg" out
+          pick "ChessPilot-$V-linux-x86_64" out
+          pick "ChessPilot-$V-linux-x86_64.AppImage" out
+          pick "chesspilot_${V}_amd64.deb" out
+          pick "ChessPilot-$V-linux-x64-setup.run" out
+          for abi in armv7 arm64 x86_64 universal; do pick "ChessPilot-$V-android-$abi.apk" apk-in; done
+          chmod +x "out/ChessPilot-$V-linux-x86_64"
+
+      - name: Sign the Android packages with the maintainer key
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+        run: |
+          test -n "$KEYSTORE_BASE64" || { echo "::error::ANDROID_KEYSTORE_BASE64 secret is not set"; exit 1; }
+          keystore="$RUNNER_TEMP/release.keystore"
+          printf '%s' "$KEYSTORE_BASE64" | base64 -d > "$keystore"
+          for apk in apk-in/*.apk; do
+            apksigner sign --ks "$keystore" --ks-pass env:KEYSTORE_PASSWORD --ks-key-alias "$KEY_ALIAS" \
+              --key-pass env:KEYSTORE_PASSWORD --out "out/$(basename "$apk")" "$apk"
+            cert="$(apksigner verify --print-certs "out/$(basename "$apk")" | sed -nE 's/^Signer #1 certificate SHA-256 digest: //p')"
+            test "$cert" = "$ANDROID_CERT_SHA256" || { echo "::error::$(basename "$apk") has certificate $cert"; exit 1; }
+          done
+          rm -f "$keystore" out/*.idsig
+
+      - name: Check the Android packages
+        shell: pwsh
+        run: ./tool/test_android_packages.ps1 -Directory out -AndroidSdk $env:ANDROID_HOME
+
+      - name: Publish
+        env:
+          V: ${{ steps.version.outputs.version }}
+        run: |
+          title="$(sed -n '1s/^# *//p' "docs/releases/$V.md")"
+          tail -n +2 "docs/releases/$V.md" | sed '1{/^$/d}' > notes.md
+          ls -l out
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            gh release upload "$TAG" out/* --clobber
+            gh release edit "$TAG" --title "$title" --notes-file notes.md --latest
+          else
+            gh release create "$TAG" out/* --verify-tag --title "$title" --notes-file notes.md --latest
+          fi
