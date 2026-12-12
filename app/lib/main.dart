@@ -322,7 +322,7 @@ class _PilotControlsState extends State<PilotControls> {
           child: color == null
               ? null
               : IconButton(
-                  tooltip: 'Change color',
+                  tooltip: 'Back to the color screen (Esc)',
                   onPressed: changeColor,
                   icon: const Icon(Icons.arrow_back, size: 20),
                   padding: EdgeInsets.zero,
@@ -363,8 +363,8 @@ class _PilotControlsState extends State<PilotControls> {
                 ),
                 content: Text(
                   controller.isAndroid
-                      ? 'Choose your color, enable touch control, then share your entire display.\n\nSwitch to the board and tap the floating bubble for Play, Auto and Stop. Drag the bubble or panel header to move it away from the board.\n\nStart Play or Auto on your turn. Tap Stop to pause; opening this dashboard also pauses moves.'
-                      : 'W / B — choose color\n← / → — analysis depth\n↑ / ↓ — screenshot delay\nD / C — drag / click before choosing color\nP — play next move\nA — toggle Auto (start on your turn)\nK / Q — castling rights\nEsc — stop and change color',
+                      ? 'Choose your color (Auto finds it from the board), enable touch control, then share your entire display.\n\nSwitch to the board and tap the floating bubble for Play, Auto and Stop. The small W / B / Auto button in the panel switches your color between moves. Drag the bubble or panel header to move it away from the board.\n\nStart Play or Auto on your turn. Tap Stop to pause; opening this dashboard also pauses moves.'
+                      : 'Color screen\nF — find my color from the board (Auto)\nW / B — White / Black\nD / C — drag / click moves\n↑ / ↓ — screenshot delay\n\nWhile playing\nP — play next move\nA — Auto play on / off (start on your turn)\nK / Q — kingside / queenside castling\nEsc — stop and go back to the color screen\n\nAnywhere\n← / → — depth (Stockfish) or rating (Maia)',
                 ),
                 actions: [
                   TextButton(
@@ -925,7 +925,7 @@ class _PilotControlsState extends State<PilotControls> {
                 Expanded(
                   child: Tooltip(
                     message:
-                        'Find your color from the board when you press Play',
+                        'Find your color from the board when you press Play (F)',
                     child: FilledButton(
                       onPressed: () => selectColor('Auto'),
                       child: const FittedBox(child: Text('Auto')),
@@ -934,16 +934,22 @@ class _PilotControlsState extends State<PilotControls> {
                 ),
                 const SizedBox(width: 8),
                 Expanded(
-                  child: FilledButton.tonal(
-                    onPressed: () => selectColor('White'),
-                    child: const FittedBox(child: Text('White')),
+                  child: Tooltip(
+                    message: 'Play as White (W)',
+                    child: FilledButton(
+                      onPressed: () => selectColor('White'),
+                      child: const FittedBox(child: Text('White')),
+                    ),
                   ),
                 ),
                 const SizedBox(width: 8),
                 Expanded(
-                  child: FilledButton.tonal(
-                    onPressed: () => selectColor('Black'),
-                    child: const FittedBox(child: Text('Black')),
+                  child: Tooltip(
+                    message: 'Play as Black (B)',
+                    child: FilledButton(
+                      onPressed: () => selectColor('Black'),
+                      child: const FittedBox(child: Text('Black')),
+                    ),
                   ),
                 ),
               ],
@@ -1061,10 +1067,17 @@ class _PilotControlsState extends State<PilotControls> {
               ? {}
               : {
                   const SingleActivator(LogicalKeyboardKey.escape): changeColor,
-                  const SingleActivator(LogicalKeyboardKey.keyW): () =>
-                      selectColor('White'),
-                  const SingleActivator(LogicalKeyboardKey.keyB): () =>
-                      selectColor('Black'),
+                  // Color keys only on the color screen: a stray key mid-game would
+                  // switch sides and drop the tracked game. Esc goes back first.
+                  const SingleActivator(LogicalKeyboardKey.keyF): () {
+                    if (color == null) selectColor('Auto');
+                  },
+                  const SingleActivator(LogicalKeyboardKey.keyW): () {
+                    if (color == null) selectColor('White');
+                  },
+                  const SingleActivator(LogicalKeyboardKey.keyB): () {
+                    if (color == null) selectColor('Black');
+                  },
                   const SingleActivator(LogicalKeyboardKey.arrowRight): () =>
                       controller.configure(
                         maia
@@ -1080,9 +1093,7 @@ class _PilotControlsState extends State<PilotControls> {
                   const SingleActivator(LogicalKeyboardKey.keyP): () {
                     play();
                   },
-                  // Before a color is chosen A picks Auto color; after, it toggles Auto play.
-                  const SingleActivator(LogicalKeyboardKey.keyA): () =>
-                      color == null ? selectColor('Auto') : toggleAuto(),
+                  const SingleActivator(LogicalKeyboardKey.keyA): toggleAuto,
                   const SingleActivator(LogicalKeyboardKey.keyD): () {
                     if (color == null) controller.configure({'mode': 'drag'});
                   },
