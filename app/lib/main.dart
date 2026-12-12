@@ -322,7 +322,7 @@ class _PilotControlsState extends State<PilotControls> {
           child: color == null
               ? null
               : IconButton(
-                  tooltip: 'Change color',
+                  tooltip: 'Back to the color screen (Esc)',
                   onPressed: changeColor,
                   icon: const Icon(Icons.arrow_back, size: 20),
                   padding: EdgeInsets.zero,

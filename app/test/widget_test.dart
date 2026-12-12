@@ -202,8 +202,8 @@ void main() {
       await tester.pumpWidget(ChessPilotApp(controller: controller));
       await tester.tap(find.text('White'));
       await tester.pump();
-      expect(find.byTooltip('Change color'), findsOneWidget);
-      await tester.tap(find.byTooltip('Change color'));
+      expect(find.byTooltip('Back to the color screen (Esc)'), findsOneWidget);
+      await tester.tap(find.byTooltip('Back to the color screen (Esc)'));
       await tester.pump();
       expect(controller.state!['color'], isNull);
       expect(controller.state!['depth'], 19);
