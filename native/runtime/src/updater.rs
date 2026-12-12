@@ -124,18 +124,29 @@ mod platform {
     const HIDDEN: u32 = 0x0800_0000 | 0x0000_0200;
     /// Waits for ChessPilot to exit, copies the new files over the old ones and reopens
     /// the app. If ChessPilot never exits it changes nothing, so no second copy starts.
+    ///
+    /// The new copy is built next to the old one and swapped in with two renames, so a
+    /// failure at any point leaves the old copy whole.
     const PORTABLE: &str = r#"$ErrorActionPreference = 'Stop'
 Wait-Process -Id $ProcessId -Timeout 120 -ErrorAction SilentlyContinue
 if (Get-Process -Id $ProcessId -ErrorAction SilentlyContinue) { exit 1 }
-$stage = Join-Path ([IO.Path]::GetTempPath()) ('chesspilot-update-' + [guid]::NewGuid())
+$parent = [IO.Path]::GetDirectoryName($Dir)
+$id = [guid]::NewGuid()
+$stage = Join-Path $parent ".chesspilot-new-$id"
+$backup = ".chesspilot-old-$id"
 try {
   Expand-Archive -LiteralPath $Zip -DestinationPath $stage
   $source = $stage
   $inner = @(Get-ChildItem -LiteralPath $stage)
   if ($inner.Count -eq 1 -and $inner[0].PSIsContainer) { $source = $inner[0].FullName }
   if (-not (Test-Path -LiteralPath (Join-Path $source 'chesspilot.exe'))) { throw 'The update has no chesspilot.exe' }
-  robocopy $source $Dir /E /R:10 /W:1 /NFL /NDL /NJH /NJS /NP | Out-Null
+  # Bring along files the old copy keeps beside itself, such as the downloaded engine.
+  robocopy $Dir $source /E /XC /XN /XO /R:2 /W:1 /NFL /NDL /NJH /NJS /NP | Out-Null
   if ($LASTEXITCODE -ge 8) { throw "Copy failed ($LASTEXITCODE)" }
+  Rename-Item -LiteralPath $Dir -NewName $backup
+  try { Move-Item -LiteralPath $source -Destination $Dir }
+  catch { Rename-Item -LiteralPath (Join-Path $parent $backup) -NewName ([IO.Path]::GetFileName($Dir)); throw }
+  Remove-Item -LiteralPath (Join-Path $parent $backup) -Recurse -Force -ErrorAction SilentlyContinue
   Remove-Item -LiteralPath $Zip -Force -ErrorAction SilentlyContinue
 } finally {
   Remove-Item -LiteralPath $stage -Recurse -Force -ErrorAction SilentlyContinue
@@ -186,15 +197,19 @@ try {
         }
         let exe = std::env::current_exe().map_err(|e| e.to_string())?;
         let dir = exe.parent().ok_or("Unknown app folder")?;
-        // Find out now, while ChessPilot is still open, whether the folder can be updated.
-        let probe = dir.join(".chesspilot-update-check");
-        std::fs::write(&probe, b"").map_err(|_| {
-            format!(
-                "{} is not writable; download the update instead",
-                dir.display()
-            )
-        })?;
-        let _ = std::fs::remove_file(probe);
+        // Find out now, while ChessPilot is still open, whether the update can be
+        // built next to the app folder.
+        let parent = dir.parent().ok_or("Unknown app folder")?;
+        for folder in [dir, parent] {
+            let probe = folder.join(".chesspilot-update-check");
+            std::fs::write(&probe, b"").map_err(|_| {
+                format!(
+                    "{} is not writable; download the update instead",
+                    folder.display()
+                )
+            })?;
+            let _ = std::fs::remove_file(probe);
+        }
         let script = format!(
             "$ProcessId = {}\n$Zip = {}\n$Dir = {}\n$Exe = {}\n{PORTABLE}",
             std::process::id(),
@@ -261,7 +276,7 @@ mod platform {
         })?;
         let _ = std::fs::remove_file(probe);
         let script = String::from(WAIT)
-            + r#"dmg=$2; app=$3; new="$app.new"; old="$app.old"
+            + r#"dmg=$2; app=$3; new="$app.new.$$"; old="$app.old.$$"
 mnt=$(mktemp -d /tmp/chesspilot-update.XXXXXX) || { open "$app"; exit 1; }
 if hdiutil attach -nobrowse -readonly -noautoopen -mountpoint "$mnt" "$dmg" >/dev/null; then
   rm -rf "$new" "$old"

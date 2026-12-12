@@ -195,12 +195,25 @@ Future<File> downloadUpdate(
   required bool Function() cancelled,
 }) async {
   await folder.create(recursive: true);
+  if (Platform.isLinux) {
+    // Private whatever the umask: the installer refuses a folder others can change.
+    final mode = await Process.run('chmod', ['700', folder.path]);
+    if (mode.exitCode != 0) {
+      throw const FileSystemException(
+        'Could not make the update folder private',
+      );
+    }
+  }
   final file = File('${folder.path}${Platform.pathSeparator}${asset.name}');
   final part = File('${file.path}.part');
   final client = HttpClient()
     ..connectionTimeout = const Duration(seconds: 20)
     ..userAgent = 'ChessPilot-update';
   IOSink? sink;
+  // Cancel works even while the connection is stalled between chunks.
+  final watch = Timer.periodic(const Duration(milliseconds: 250), (_) {
+    if (cancelled()) client.close(force: true);
+  });
   try {
     final request = await client.getUrl(Uri.parse(asset.url));
     final response = await request.close().timeout(const Duration(seconds: 30));
@@ -224,14 +237,16 @@ Future<File> downloadUpdate(
     if (received != asset.size) {
       throw const HttpException('Download incomplete');
     }
+    if (cancelled()) throw const _Cancelled();
     if (await file.exists()) await file.delete();
     return await part.rename(file.path);
   } catch (error) {
     await sink?.close().catchError((Object _) {});
     if (await part.exists()) await part.delete().catchError((Object _) => part);
-    if (error is _Cancelled) throw const UpdateCancelled();
+    if (error is _Cancelled || cancelled()) throw const UpdateCancelled();
     rethrow;
   } finally {
+    watch.cancel();
     client.close(force: true);
   }
 }

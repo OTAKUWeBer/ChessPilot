@@ -67,6 +67,11 @@ class _UpdateDialogState extends State<UpdateDialog> {
             );
       downloaded = file;
       if (!mounted) return;
+      // Cancel pressed while the last bytes were being saved.
+      if (cancelled) {
+        setState(() => stage = _Stage.ready);
+        return;
+      }
       setState(() => stage = _Stage.installing);
       await widget.controller.installUpdate(file, asset!.sha256);
       // The installer waits for ChessPilot to close, then reopens the new version.

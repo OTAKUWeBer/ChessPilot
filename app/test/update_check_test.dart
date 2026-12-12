@@ -13,8 +13,9 @@ Map<String, Object?> release(String tag, {String? url, bool pre = false}) => {
 void main() {
   test('the built-in version matches pubspec.yaml', () {
     final pubspec = File('pubspec.yaml').readAsStringSync();
+    // Everything before the +build number, prerelease suffix included.
     final version = RegExp(
-      r'^version:\s*(\d+\.\d+\.\d+)',
+      r'^version:\s*([^+\s]+)',
       multiLine: true,
     ).firstMatch(pubspec)!.group(1);
     expect(appVersion, version);
