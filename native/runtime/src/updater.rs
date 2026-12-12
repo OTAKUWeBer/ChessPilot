@@ -131,10 +131,21 @@ mod platform {
 Wait-Process -Id $ProcessId -Timeout 120 -ErrorAction SilentlyContinue
 if (Get-Process -Id $ProcessId -ErrorAction SilentlyContinue) { exit 1 }
 $parent = [IO.Path]::GetDirectoryName($Dir)
+# Windows can't rename a folder that a process is working in, this one included.
+# Set-Location alone doesn't move the process's own working folder.
+Set-Location -LiteralPath $parent
+[Environment]::CurrentDirectory = $parent
 $id = [guid]::NewGuid()
 $stage = Join-Path $parent ".chesspilot-new-$id"
 $backup = ".chesspilot-old-$id"
+# Antivirus or search indexing can hold a fresh file for a moment: try again for ~5 s.
+function Retry([scriptblock]$Step) {
+  for ($i = 1; ; $i++) {
+    try { & $Step; return } catch { if ($i -ge 10) { throw }; Start-Sleep -Milliseconds 500 }
+  }
+}
 try {
+  Unblock-File -LiteralPath $Zip -ErrorAction SilentlyContinue
   Expand-Archive -LiteralPath $Zip -DestinationPath $stage
   $source = $stage
   $inner = @(Get-ChildItem -LiteralPath $stage)
@@ -143,11 +154,14 @@ try {
   # Bring along files the old copy keeps beside itself, such as the downloaded engine.
   robocopy $Dir $source /E /XC /XN /XO /R:2 /W:1 /NFL /NDL /NJH /NJS /NP | Out-Null
   if ($LASTEXITCODE -ge 8) { throw "Copy failed ($LASTEXITCODE)" }
-  Rename-Item -LiteralPath $Dir -NewName $backup
-  try { Move-Item -LiteralPath $source -Destination $Dir }
-  catch { Rename-Item -LiteralPath (Join-Path $parent $backup) -NewName ([IO.Path]::GetFileName($Dir)); throw }
+  Retry { Rename-Item -LiteralPath $Dir -NewName $backup }
+  try { Retry { Move-Item -LiteralPath $source -Destination $Dir } }
+  catch { Retry { Rename-Item -LiteralPath (Join-Path $parent $backup) -NewName ([IO.Path]::GetFileName($Dir)) }; throw }
   Remove-Item -LiteralPath (Join-Path $parent $backup) -Recurse -Force -ErrorAction SilentlyContinue
   Remove-Item -LiteralPath $Zip -Force -ErrorAction SilentlyContinue
+} catch {
+  # Never fail silently: the reopened app reads this and tells the user.
+  $_.Exception.Message | Set-Content -LiteralPath (Join-Path ([IO.Path]::GetDirectoryName($Zip)) 'update-failed.txt')
 } finally {
   Remove-Item -LiteralPath $stage -Recurse -Force -ErrorAction SilentlyContinue
   Start-Process -FilePath $Exe -WorkingDirectory $Dir
@@ -218,6 +232,8 @@ try {
             literal(exe.as_os_str())?,
         );
         Command::new("powershell.exe")
+            // Not inside the app folder, which the helper renames.
+            .current_dir(parent)
             .args(["-NoProfile", "-NonInteractive", "-WindowStyle", "Hidden"])
             .args(["-EncodedCommand", &encoded(&script)])
             .creation_flags(HIDDEN)

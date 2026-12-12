@@ -299,6 +299,22 @@ class PilotController extends ChangeNotifier {
     );
   }
 
+  /// Why the last update didn't install, if it failed: the Windows helper leaves the
+  /// reason beside the download. Read it before [clearOldUpdates] removes the folder.
+  Future<String?> lastUpdateFailure() async {
+    if (android != null) return null;
+    try {
+      final file = File(
+        '${desktopUpdateFolder().path}${Platform.pathSeparator}update-failed.txt',
+      );
+      if (!await file.exists()) return null;
+      final reason = (await file.readAsString()).trim();
+      return reason.isEmpty ? 'Unknown error' : reason;
+    } catch (_) {
+      return null;
+    }
+  }
+
   /// Removes downloads left by an earlier update; the installers do not clean up after
   /// themselves, and Android APKs are about 100 MB.
   Future<void> clearOldUpdates() async {

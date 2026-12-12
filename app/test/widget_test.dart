@@ -6,6 +6,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:chesspilot/main.dart';
 import 'package:chesspilot/pilot_controller.dart';
 import 'package:chesspilot/desktop_platform.dart';
+import 'package:chesspilot/update_check.dart';
+import 'package:chesspilot/update_dialog.dart';
+import 'dart:io';
 
 class ActionController extends PilotController {
   int plays = 0;
@@ -600,4 +603,64 @@ void main() {
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox());
   });
+
+  for (final (size, scale) in [
+    (const Size(320, 640), 2.0),
+    (const Size(380, 520), 1.0),
+    (const Size(1280, 800), 1.0),
+  ]) {
+    testWidgets(
+      'The update pop-up fits $size at text scale $scale, buttons always visible',
+      (tester) async {
+        tester.view.physicalSize = size;
+        tester.view.devicePixelRatio = 1;
+        tester.platformDispatcher.textScaleFactorTestValue = scale;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+        final controller = PilotController()
+          ..initialize(initializeEngine: false);
+        addTearDown(() async {
+          await controller.close();
+          controller.dispose();
+        });
+        final info = UpdateInfo(
+          '3.3.2',
+          '${releasePagePrefix}tag/v3.3.2',
+          'Bug fixes',
+          summarize(File('../docs/releases/3.3.2.md').readAsStringSync()),
+          const [],
+        );
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: ThemeData.dark(),
+            home: Scaffold(
+              body: Center(
+                child: UpdateDialog(
+                  controller: controller,
+                  update: info,
+                  previousFailure: 'The file is in use by another program.',
+                ),
+              ),
+            ),
+          ),
+        );
+        // A layout overflow is reported as an exception.
+        expect(tester.takeException(), isNull);
+        final screen = Offset.zero & size;
+        final notes = tester.getRect(find.byKey(const Key('update-notes')));
+        for (final label in ['Later', 'Update now']) {
+          final button = tester.getRect(find.text(label));
+          expect(screen.contains(button.center), isTrue, reason: label);
+          // The notes never run under the buttons.
+          expect(button.top, greaterThanOrEqualTo(notes.bottom), reason: label);
+        }
+        expect(find.textContaining("didn't install"), findsOneWidget);
+        expect(
+          find.text('Auto no longer stops on one odd frame.'),
+          findsOneWidget,
+        );
+      },
+    );
+  }
 }

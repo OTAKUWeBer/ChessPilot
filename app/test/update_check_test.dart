@@ -85,7 +85,11 @@ void main() {
     };
     final update = updateFrom(json, '3.2.0')!;
     expect(update.kind, 'Bug fixes');
-    expect(update.summary, 'What changed\n• Fixed Mac clicks\n• Docs');
+    expect(update.notes, const [
+      UpdateNote(NoteStyle.heading, 'What changed'),
+      UpdateNote(NoteStyle.bullet, 'Fixed Mac clicks'),
+      UpdateNote(NoteStyle.bullet, 'Docs'),
+    ]);
     String? pick(String kind, [String abi = '']) =>
         assetFor(update, kind, abi: abi)?.name.substring(17);
     expect(pick('windows-setup'), 'Windows-Setup.exe');
@@ -159,4 +163,36 @@ void main() {
       }
     },
   );
+
+  test('the pop-up outline keeps what changed and skips download tables', () {
+    final notes = summarize(
+      File('../docs/releases/3.3.2.md').readAsStringSync(),
+    );
+    expect(notes.first.style, NoteStyle.text);
+    expect(notes.first.text, startsWith('ChessPilot 3.3.2 keeps Auto going'));
+    expect(
+      notes,
+      contains(
+        const UpdateNote(
+          NoteStyle.bullet,
+          'Auto no longer stops on one odd frame.',
+        ),
+      ),
+    );
+    expect(
+      notes,
+      contains(
+        const UpdateNote(NoteStyle.heading, 'macOS is no longer experimental'),
+      ),
+    );
+    final text = notes.map((n) => n.text).join('\n');
+    expect(text, isNot(contains('Choose your download')));
+    expect(text, isNot(contains('.apk')));
+    expect(text, isNot(contains('**')));
+    expect(notes.length, lessThanOrEqualTo(8));
+    // Every note is short: no mid-word cut, no wall of text.
+    for (final note in notes) {
+      expect(note.text.length, lessThan(220), reason: note.text);
+    }
+  });
 }

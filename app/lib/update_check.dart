@@ -3,7 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 
 /// This build's version. A test keeps it equal to pubspec.yaml.
-const appVersion = '3.3.2';
+const appVersion = '3.3.3';
 
 /// Only the latest published release is read; drafts and prereleases are skipped by GitHub.
 const releasesApi =
@@ -24,21 +24,15 @@ class UpdateAsset {
 }
 
 class UpdateInfo {
-  const UpdateInfo(
-    this.version,
-    this.url,
-    this.kind,
-    this.summary,
-    this.assets,
-  );
+  const UpdateInfo(this.version, this.url, this.kind, this.notes, this.assets);
   final String version;
   final String url;
 
   /// "Bug fixes", "New features" or "Major update".
   final String kind;
 
-  /// The first lines of the release notes, as plain text.
-  final String summary;
+  /// A short outline of the release notes for the pop-up; the full notes are on [url].
+  final List<UpdateNote> notes;
   final List<UpdateAsset> assets;
 }
 
@@ -66,22 +60,96 @@ String updateKind(String candidate, String current) {
   return 'Bug fixes';
 }
 
-/// Release notes are Markdown; keep a few readable lines for the pop-up.
-String summarize(String notes) {
-  final lines = <String>[];
-  for (var line in const LineSplitter().convert(notes)) {
-    line = line
-        .replaceAll(RegExp(r'!\[[^\]]*\]\([^)]*\)'), '')
-        .replaceAllMapped(RegExp(r'\[([^\]]*)\]\([^)]*\)'), (m) => m[1]!)
-        .replaceAll(RegExp(r'[*_`>#]'), '')
-        .replaceFirst(RegExp(r'^\s*[-+]\s+'), '• ')
-        .trim();
-    if (line.isEmpty || line.startsWith('|') || line.startsWith('<')) continue;
-    lines.add(line);
-    if (lines.length == 6) break;
+enum NoteStyle { text, heading, bullet }
+
+/// One line of the pop-up's outline of the release notes.
+class UpdateNote {
+  const UpdateNote(this.style, this.text);
+  final NoteStyle style;
+  final String text;
+
+  @override
+  bool operator ==(Object other) =>
+      other is UpdateNote && other.style == style && other.text == text;
+
+  @override
+  int get hashCode => Object.hash(style, text);
+
+  @override
+  String toString() => '${style.name}: $text';
+}
+
+/// Sections of the notes that are about downloading, not about what changed.
+const _skippedSections = [
+  'download',
+  'updating',
+  'install',
+  'tested',
+  'block screen capture',
+];
+
+String _plain(String text) => text
+    .replaceAll(RegExp(r'!\[[^\]]*\]\([^)]*\)'), '')
+    .replaceAllMapped(RegExp(r'\[([^\]]*)\]\([^)]*\)'), (m) => m[1]!)
+    .replaceAll(RegExp(r'<[^>]+>'), '')
+    .replaceAll(RegExp(r'[*`]'), '')
+    .trim();
+
+String _firstSentence(String text) =>
+    RegExp(r'^.+?[.!?](?=\s|$)').firstMatch(text)?[0] ?? text;
+
+/// Release notes are Markdown. The pop-up shows an outline: the opening sentence, each
+/// section's heading and first sentence, and the bold lead of each top-level bullet.
+List<UpdateNote> summarize(String markdown) {
+  final notes = <UpdateNote>[];
+  var skipping = false, sectionHasText = false;
+  void add(UpdateNote note) {
+    // A heading followed straight by another heading has nothing under it.
+    if (notes.isNotEmpty &&
+        notes.last.style == NoteStyle.heading &&
+        note.style == NoteStyle.heading) {
+      notes.removeLast();
+    }
+    notes.add(note);
   }
-  final text = lines.join('\n');
-  return text.length > 600 ? '${text.substring(0, 600)}…' : text;
+
+  for (final raw in const LineSplitter().convert(markdown)) {
+    if (notes.length >= 8) break;
+    final line = raw.trimRight();
+    if (line.startsWith('# ')) continue; // The title; the pop-up has its own.
+    final heading = RegExp(r'^#{2,6}\s+(.*)').firstMatch(line);
+    if (heading != null) {
+      final title = _plain(heading[1]!);
+      skipping = _skippedSections.any(title.toLowerCase().contains);
+      sectionHasText = false;
+      if (!skipping && title.isNotEmpty) {
+        add(UpdateNote(NoteStyle.heading, title));
+      }
+      continue;
+    }
+    if (skipping || line.isEmpty || raw.startsWith(' ')) continue;
+    final bullet = RegExp(r'^[-+*]\s+(.*)').firstMatch(line);
+    if (bullet != null) {
+      final bold = RegExp(r'^\*\*(.+?)\*\*').firstMatch(bullet[1]!);
+      final text =
+          (bold != null ? _plain(bold[1]!) : _firstSentence(_plain(bullet[1]!)))
+              .replaceFirst(RegExp(r':$'), '');
+      if (text.isNotEmpty) add(UpdateNote(NoteStyle.bullet, text));
+      continue;
+    }
+    if (sectionHasText || line.startsWith('|') || line.startsWith('<')) {
+      continue;
+    }
+    final text = _firstSentence(_plain(line));
+    if (text.isNotEmpty) {
+      add(UpdateNote(NoteStyle.text, text));
+      sectionHasText = true;
+    }
+  }
+  while (notes.isNotEmpty && notes.last.style == NoteStyle.heading) {
+    notes.removeLast();
+  }
+  return notes;
 }
 
 /// Reads GitHub's answer. Returns an update only for a newer, normal release whose page
@@ -113,7 +181,7 @@ UpdateInfo? updateFrom(Object? json, String current) {
     version,
     url,
     updateKind(tag, current),
-    notes is String ? summarize(notes) : '',
+    notes is String ? summarize(notes) : const [],
     assets,
   );
 }

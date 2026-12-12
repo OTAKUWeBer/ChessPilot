@@ -221,7 +221,7 @@ From version 3.3.0 on, ChessPilot checks GitHub for a newer release a few second
 | Installed as | What Update now does |
 | --- | --- |
 | Windows installer | Runs the new setup quietly; ChessPilot closes, updates and reopens. |
-| Windows portable | Unzips the new version over the same folder after ChessPilot closes, then reopens it. |
+| Windows portable | Builds the new version next to the app folder after ChessPilot closes, swaps the two folders and reopens it. Your downloaded engine and settings are kept. If anything fails, the old copy stays and the next update pop-up says why. 3.3.0 to 3.3.2 can't do this; download 3.3.3 once by hand. |
 | Mac | Replaces ChessPilot.app with the one from the new DMG after ChessPilot closes, then reopens it. The app's folder must be writable. |
 | Linux AppImage | Replaces the AppImage file and reopens it. |
 | Debian package | Installs the new package; your system asks for your password. |

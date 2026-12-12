@@ -12,9 +12,13 @@ class UpdateDialog extends StatefulWidget {
     super.key,
     required this.controller,
     required this.update,
+    this.previousFailure,
   });
   final PilotController controller;
   final UpdateInfo update;
+
+  /// Why the last attempt didn't install, if it failed.
+  final String? previousFailure;
 
   @override
   State<UpdateDialog> createState() => _UpdateDialogState();
@@ -96,101 +100,194 @@ class _UpdateDialogState extends State<UpdateDialog> {
     }
   }
 
+  String get readyText => widget.controller.isAndroid
+      ? 'Your browser downloads the update for this phone. Tap the finished download to install it over ChessPilot; your settings stay.'
+      : Platform.isMacOS
+      // An ad-hoc signed app is a new app to macOS after each update.
+      ? 'The update is downloaded and checked, then ChessPilot closes, updates and opens again. macOS then asks again for Screen Recording and Accessibility. If ChessPilot is already listed there, remove it with the minus button and add it again.'
+      : 'The update is downloaded and checked, then ChessPilot closes, updates and opens again.';
+
+  Widget note(UpdateNote note) => switch (note.style) {
+    NoteStyle.heading => Padding(
+      padding: const EdgeInsets.only(top: 10, bottom: 4),
+      child: Text(
+        note.text,
+        style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+      ),
+    ),
+    NoteStyle.bullet => Padding(
+      padding: const EdgeInsets.only(bottom: 4),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Padding(
+            padding: EdgeInsets.only(left: 2, right: 8),
+            child: Text('•', style: TextStyle(color: Color(0xff81c784))),
+          ),
+          Expanded(
+            child: Text(note.text, style: const TextStyle(fontSize: 13)),
+          ),
+        ],
+      ),
+    ),
+    NoteStyle.text => Padding(
+      padding: const EdgeInsets.only(bottom: 4),
+      child: Text(
+        note.text,
+        style: const TextStyle(fontSize: 13, color: Colors.white70),
+      ),
+    ),
+  };
+
   @override
   Widget build(BuildContext context) {
     final busy = stage == _Stage.downloading || stage == _Stage.installing;
+    final theme = Theme.of(context);
+    final small = TextStyle(fontSize: 12, color: Colors.white70);
+    final buttons = switch (stage) {
+      _Stage.downloading => [
+        TextButton(
+          onPressed: () => cancelled = true,
+          child: const Text('Cancel'),
+        ),
+      ],
+      _Stage.installing => <Widget>[],
+      _Stage.failed => [
+        TextButton(
+          onPressed: () {
+            widget.controller
+                .openReleasePage(update.url)
+                .catchError((Object _) {});
+            Navigator.of(context).pop();
+          },
+          child: const Text('Open download page'),
+        ),
+        FilledButton(onPressed: start, child: const Text('Try again')),
+      ],
+      _ => [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('Later'),
+        ),
+        FilledButton(onPressed: start, child: const Text('Update now')),
+      ],
+    };
     return PopScope(
       canPop: !busy,
-      child: AlertDialog(
-        title: Text('ChessPilot ${update.version} is available'),
-        content: SizedBox(
-          width: 340,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                update.kind,
-                style: const TextStyle(
-                  color: Color(0xff81c784),
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-              if (update.summary.isNotEmpty) ...[
-                const SizedBox(height: 8),
-                Text(update.summary, style: const TextStyle(fontSize: 13)),
-              ],
-              const SizedBox(height: 12),
-              ...switch (stage) {
-                _Stage.ready => [
-                  Text(
-                    widget.controller.isAndroid
-                        ? 'Your browser downloads the update for this phone. Tap the finished download to install it over ChessPilot; your settings stay.'
-                        : Platform.isMacOS
-                        // An ad-hoc signed app is a new app to macOS after each update.
-                        ? 'The update is downloaded and checked, then ChessPilot closes, updates and opens again.\n\nmacOS then asks again for Screen Recording and Accessibility. If ChessPilot is already listed there, remove it with the minus button and add it again.'
-                        : 'The update is downloaded and checked, then ChessPilot closes, updates and opens again.',
-                    style: const TextStyle(fontSize: 12, color: Colors.white70),
+      child: Dialog(
+        insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 420),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 20, 20, 12),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                // Header: always visible.
+                Text(
+                  'ChessPilot ${update.version} is available',
+                  style: theme.textTheme.titleLarge?.copyWith(
+                    fontSize: 20,
+                    fontWeight: FontWeight.w600,
                   ),
-                ],
-                _Stage.downloading => [
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  update.kind,
+                  style: const TextStyle(
+                    color: Color(0xff81c784),
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                // Body: scrolls when the window or phone is small or text is large.
+                Flexible(
+                  child: Scrollbar(
+                    child: SingleChildScrollView(
+                      key: const Key('update-notes'),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          if (stage == _Stage.ready &&
+                              widget.previousFailure != null)
+                            Padding(
+                              padding: const EdgeInsets.only(bottom: 8),
+                              child: Text(
+                                'The last update didn\'t install: ${widget.previousFailure}\n\nYou can try again, or download it from the release notes page.',
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  color: theme.colorScheme.error,
+                                ),
+                              ),
+                            ),
+                          if (stage == _Stage.failed)
+                            Padding(
+                              padding: const EdgeInsets.only(bottom: 8),
+                              child: Text(
+                                'The update could not be installed: $problem\n\nNothing was changed. You can try again or download it yourself.',
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  color: theme.colorScheme.error,
+                                ),
+                              ),
+                            ),
+                          ...update.notes.map(note),
+                          Align(
+                            alignment: Alignment.centerLeft,
+                            child: TextButton(
+                              style: TextButton.styleFrom(
+                                padding: EdgeInsets.zero,
+                                minimumSize: const Size(0, 36),
+                              ),
+                              onPressed: () => widget.controller
+                                  .openReleasePage(update.url)
+                                  .catchError((Object _) {}),
+                              child: const Text('Read the full release notes'),
+                            ),
+                          ),
+                          if (stage == _Stage.ready) ...[
+                            const SizedBox(height: 4),
+                            Text(readyText, style: small),
+                          ],
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+                // Footer: progress and buttons never scroll away.
+                if (stage == _Stage.downloading) ...[
+                  const SizedBox(height: 12),
                   LinearProgressIndicator(value: progress),
                   const SizedBox(height: 6),
                   Text(
                     'Downloading… ${(progress * 100).round()}%'
                     '${asset == null ? '' : ' of ${(asset!.size / 1048576).toStringAsFixed(0)} MB'}',
-                    style: const TextStyle(fontSize: 12),
+                    style: small,
                   ),
                 ],
-                _Stage.installing => [
+                if (stage == _Stage.installing) ...[
+                  const SizedBox(height: 12),
                   const LinearProgressIndicator(),
                   const SizedBox(height: 6),
-                  const Text(
-                    'Checking the download and starting the update…',
-                    style: TextStyle(fontSize: 12),
-                  ),
-                ],
-                _Stage.failed => [
                   Text(
-                    'The update could not be installed: $problem\n\nNothing was changed. You can try again or download it yourself.',
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: Theme.of(context).colorScheme.error,
-                    ),
+                    'Checking the download and starting the update…',
+                    style: small,
                   ),
                 ],
-              },
-            ],
+                if (buttons.isNotEmpty) ...[
+                  const SizedBox(height: 12),
+                  Wrap(
+                    alignment: WrapAlignment.end,
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: buttons,
+                  ),
+                ],
+              ],
+            ),
           ),
         ),
-        actions: switch (stage) {
-          _Stage.downloading => [
-            TextButton(
-              onPressed: () => cancelled = true,
-              child: const Text('Cancel'),
-            ),
-          ],
-          _Stage.installing => const [],
-          _Stage.failed => [
-            TextButton(
-              onPressed: () {
-                widget.controller
-                    .openReleasePage(update.url)
-                    .catchError((Object _) {});
-                Navigator.of(context).pop();
-              },
-              child: const Text('Open download page'),
-            ),
-            FilledButton(onPressed: start, child: const Text('Try again')),
-          ],
-          _ => [
-            TextButton(
-              onPressed: () => Navigator.of(context).pop(),
-              child: const Text('Later'),
-            ),
-            FilledButton(onPressed: start, child: const Text('Update now')),
-          ],
-        },
       ),
     );
   }

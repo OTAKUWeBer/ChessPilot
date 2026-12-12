@@ -88,8 +88,9 @@ The same bundled [detection model](assets/models/chess_detection.onnx.sha256) is
 - **macOS:** moves now land on the board, and the window stays on top. 3.3.1 also brings the chess window to the front before each move, which macOS 14 and newer need.
 - **Shortcuts (3.3.1):** <kbd>F</kbd> finds your color, <kbd>A</kbd> is Auto play.
 - **3.3.2:** Auto keeps going through one-off misreads, and the Mac app is no longer experimental.
+- **3.3.3:** Windows portable updates install from the app, and the update pop-up fits every screen. Portable users on 3.3.0 to 3.3.2 need to download 3.3.3 once by hand.
 
-3.2 added Maia, a human-like engine with a rating slider, and the Mac app. See the [3.3.2 release notes](docs/releases/3.3.2.md) for download choices, upgrades and limitations.
+3.2 added Maia, a human-like engine with a rating slider, and the Mac app. See the [3.3.3 release notes](docs/releases/3.3.3.md) for download choices, upgrades and limitations.
 
 ## Demo
 

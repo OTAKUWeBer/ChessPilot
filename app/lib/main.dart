@@ -85,11 +85,18 @@ class _PilotControlsState extends State<PilotControls> {
   UpdateInfo? update;
   bool updateDismissed = false;
 
+  /// Why the last update didn't install, shown in the next update pop-up.
+  String? updateFailure;
+
   /// "Later" closes the pop-up; the small notice stays so the update is one tap away.
   void showUpdate(UpdateInfo info) => showDialog<void>(
     context: context,
     barrierDismissible: false,
-    builder: (_) => UpdateDialog(controller: controller, update: info),
+    builder: (_) => UpdateDialog(
+      controller: controller,
+      update: info,
+      previousFailure: updateFailure,
+    ),
   );
 
   Widget _updateNotice(UpdateInfo info) => Container(
@@ -242,6 +249,7 @@ class _PilotControlsState extends State<PilotControls> {
         !Platform.environment.containsKey('FLUTTER_TEST')) {
       // Wait a moment so the check never slows down startup.
       Future.delayed(const Duration(seconds: 5), () async {
+        updateFailure = await controller.lastUpdateFailure();
         await controller.clearOldUpdates();
         return checkForUpdate();
       }).then((found) {
