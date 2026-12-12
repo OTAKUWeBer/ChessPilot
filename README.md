@@ -79,15 +79,15 @@ Not supported yet: iOS, and GNOME/KDE Wayland (portal) automation. See [platform
 
 The same bundled [detection model](assets/models/chess_detection.onnx.sha256) is used on every platform. Stockfish runs on the CPU; GPU acceleration is not enabled.
 
-## What's new in 3.2
+## What's new in 3.3
 
-- **Maia, a human-like engine:** switch from Stockfish to Maia and pick a rating from under 1100 to 2000+. ChessPilot then plays the moves a person at that level would, while Stockfish blocks outright blunders.
-- **One-time download:** the 42 MB Maia model downloads the first time you choose it, is checked before use, and then works offline. Stockfish-only use downloads nothing.
-- **macOS app (experimental):** one universal app for Apple Silicon and Intel Macs on macOS 11+, tested on GitHub's Mac machines but not yet in real games on a real Mac.
-- **All platforms rebuilt:** Windows, Linux and all four Android packages from the same source.
-- **In-app updates (from 3.2.1):** ChessPilot tells you when a new version is out and can install it for you after checking the download. See [Updating](docs/INSTALLING.md#updating).
+- **In-app updates:** ChessPilot tells you when a new version is out. On Windows, macOS and Linux it downloads, checks and installs it for you; on Android it opens the download in your browser. See [Updating](docs/INSTALLING.md#updating).
+- **Auto color:** choose **Auto** and ChessPilot finds your color from the board when you press Play, which helps in online games where you don't know your side in advance.
+- **Phone panel color button:** switch Auto, White and Black from the floating panel without opening the app.
+- **Manual Play doesn't wait:** if your opponent hasn't moved yet, it tells you and stops.
+- **macOS:** moves now land on the board, and the window stays on top.
 
-See the [3.2.0 release notes](docs/releases/3.2.0.md) for download choices, upgrades and limitations.
+3.2 added Maia, a human-like engine with a rating slider, and the experimental Mac app. See the [3.3.0 release notes](docs/releases/3.3.0.md) for download choices, upgrades and limitations.
 
 ## Demo
 

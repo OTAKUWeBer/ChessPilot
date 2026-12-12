@@ -5,7 +5,7 @@
 From the repository root, with the pinned Dart/Flutter SDK installed:
 
 ```sh
-dart tool/version.dart 3.2.0+6
+dart tool/version.dart 3.3.0+7
 dart tool/version.dart --check
 ```
 
@@ -24,8 +24,8 @@ The README CodeFactor badge explicitly targets `main`. In CodeFactor repository 
 3. Tag that commit and push the tag:
 
 ```sh
-git tag v3.2.0
-git push origin v3.2.0
+git tag v3.3.0
+git push origin v3.3.0
 ```
 
 The **Publish release** workflow then reuses the packages from that main build (later docs-only commits are fine), gives them their release names, re-signs the Android APKs with the maintainer key, checks the certificate and every APK, and publishes the release with the notes as the latest. To retry, run it from the Actions tab with the tag. It needs three repository secrets: `ANDROID_KEYSTORE_BASE64` (the keystore, base64-encoded), `ANDROID_KEYSTORE_PASSWORD` and `ANDROID_KEY_ALIAS`. The expected certificate digest is in the workflow; change it only for a planned key migration.
@@ -34,7 +34,7 @@ The **Publish release** workflow then reuses the packages from that main build (
 
 Run the checks in [the engineering guide](ENGINEERING.md), build all intended platforms using [the build guide](BUILDING.md), and verify the packaged model and complete payload. Desktop CI builds Windows/Linux bundles, checks real inference and validates both desktop installers. Android release assembly must also pass on the release host.
 
-The release assets are `ChessPilot-VERSION-Windows-Setup.exe`, `ChessPilot-VERSION-Windows-Portable.zip`, `ChessPilot-VERSION-macOS.dmg` (experimental), `ChessPilot-VERSION-Android.apk` (universal) plus `ChessPilot-VERSION-Android-{arm64,armv7,x86_64}.apk`, and `ChessPilot-VERSION-Linux.AppImage`, `ChessPilot-VERSION-Linux.deb`, `ChessPilot-VERSION-Linux-Setup.run` and `ChessPilot-VERSION-Linux-Portable`. Builds and CI artifacts keep their longer technical names (for example `ChessPilot-VERSION-windows-x64-setup.exe`); the release workflow gives each file its release name. Use the release notes in [releases/3.2.0.md](releases/3.2.0.md) as the template.
+The release assets are `ChessPilot-VERSION-Windows-Setup.exe`, `ChessPilot-VERSION-Windows-Portable.zip`, `ChessPilot-VERSION-macOS.dmg` (experimental), `ChessPilot-VERSION-Android.apk` (universal) plus `ChessPilot-VERSION-Android-{arm64,armv7,x86_64}.apk`, and `ChessPilot-VERSION-Linux.AppImage`, `ChessPilot-VERSION-Linux.deb`, `ChessPilot-VERSION-Linux-Setup.run` and `ChessPilot-VERSION-Linux-Portable`. Builds and CI artifacts keep their longer technical names (for example `ChessPilot-VERSION-windows-x64-setup.exe`); the release workflow gives each file its release name. Use the release notes in [releases/3.3.0.md](releases/3.3.0.md) as the template.
 
 Build all intended platforms from the release revision. Linux release artifacts must come from the Ubuntu 22.04 CI build, not an Arch-local build. CI checks the portable app, installer, AppImage and DEB, including checksums, GTK startup and relocated model/runtime discovery. Keep checksums and build-info files locally for verification; upload only the intended app packages, without `.sha256` sidecars. Never upload loose DLLs, `.so` files, personal engines/configuration, imported helper scripts or the intermediate Linux `bundle/chesspilot` executable.
 

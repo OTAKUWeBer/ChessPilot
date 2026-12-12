@@ -216,7 +216,7 @@ Android asks for no new permission prompt, but the app now declares internet acc
 
 ## Updating
 
-From version 3.2.1 on, ChessPilot checks GitHub for a newer release a few seconds after it starts. When there is one, a pop-up says what kind of update it is (bug fixes, new features or a major update) and what changed. Nothing happens until you choose **Update now**:
+From version 3.3.0 on, ChessPilot checks GitHub for a newer release a few seconds after it starts. When there is one, a pop-up says what kind of update it is (bug fixes, new features or a major update) and what changed. Nothing happens until you choose **Update now**:
 
 | Installed as | What Update now does |
 | --- | --- |
