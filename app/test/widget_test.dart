@@ -441,9 +441,17 @@ void main() {
       controller.dispose();
     });
     await tester.pumpWidget(ChessPilotApp(controller: controller));
+    // A is only Auto play; it never picks a color.
     await tester.sendKeyEvent(LogicalKeyboardKey.keyA);
     await tester.pump();
+    expect(find.text('Select Your Color:'), findsOneWidget);
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyF);
+    await tester.pump();
     expect(controller.state!['auto_color'], true);
+    // Color keys do nothing mid-game.
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyW);
+    await tester.pump();
+    expect(controller.state!['color'], isNull);
     expect(
       find.text('Your color is found from the board when you press Play'),
       findsOneWidget,

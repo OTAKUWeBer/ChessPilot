@@ -134,12 +134,14 @@ A screenshot cannot show earlier castling or en-passant history, so start on you
 
 ### Desktop shortcuts
 
-| Key | Action | Key | Action |
+| Color screen | | While playing | |
 | :-: | --- | :-: | --- |
-| <kbd>W</kbd> / <kbd>B</kbd> | Play as White / Black (<kbd>A</kbd> on the color screen: Auto color) | <kbd>K</kbd> / <kbd>Q</kbd> | Kingside / queenside castling |
-| <kbd>P</kbd> | Play next move | <kbd>←</kbd> / <kbd>→</kbd> | Engine depth |
-| <kbd>A</kbd> | Auto | <kbd>Esc</kbd> | Stop / change color |
-| <kbd>D</kbd> / <kbd>C</kbd> | Drag / Click mode (before choosing a color) | <kbd>↑</kbd> / <kbd>↓</kbd> | Screenshot delay (before choosing a color) |
+| <kbd>F</kbd> | Find my color from the board (Auto) | <kbd>P</kbd> | Play next move |
+| <kbd>W</kbd> / <kbd>B</kbd> | Play as White / Black | <kbd>A</kbd> | Auto play on / off |
+| <kbd>D</kbd> / <kbd>C</kbd> | Drag / Click moves | <kbd>K</kbd> / <kbd>Q</kbd> | Kingside / queenside castling |
+| <kbd>↑</kbd> / <kbd>↓</kbd> | Screenshot delay | <kbd>Esc</kbd> | Stop and go back to the color screen |
+
+<kbd>←</kbd> / <kbd>→</kbd> work anywhere: depth with Stockfish, rating with Maia.
 
 Phone controls do not show desktop shortcuts.
 
