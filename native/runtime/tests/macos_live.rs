@@ -130,6 +130,7 @@ fn drag_and_click_gestures_reach_a_real_window() {
     .unwrap();
     std::thread::sleep(Duration::from_millis(500));
     let _ = target.kill();
+    let _ = target.wait();
     let events: Vec<String> = rx.try_iter().collect();
     println!("Window received: {events:?}");
     let count = |name: &str| events.iter().filter(|e| *e == name).count();
