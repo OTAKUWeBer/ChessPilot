@@ -223,7 +223,7 @@ cd app && flutter pub get && cd ..
 bash tool/build_macos.sh
 ```
 
-The script downloads the pinned universal ONNX Runtime, builds the Rust runtime for both Mac architectures and joins them with `lipo`, builds the Flutter app, copies the libraries into `ChessPilot.app/Contents/Frameworks` and the model into `Contents/Resources`, ad-hoc signs the app and writes `app/build/macos/ChessPilot-VERSION-macos-universal-experimental.zip`. CI runs the same script in the `Desktop (macOS, experimental)` job.
+The script downloads the pinned universal ONNX Runtime, builds the Rust runtime for both Mac architectures and joins them with `lipo`, builds the Flutter app, copies the libraries into `ChessPilot.app/Contents/Frameworks` and the model into `Contents/Resources`, ad-hoc signs the app and writes `app/build/macos/ChessPilot-VERSION-macos-universal-experimental.dmg` (drag-to-Applications disk image, checked by mounting it) and a `.zip` of the same app. CI runs the same script in the `Desktop (macOS, experimental)` job.
 
 To check capture and pointer control on a real Mac (grant Screen Recording and Accessibility to your terminal first):
 

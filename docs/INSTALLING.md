@@ -16,7 +16,7 @@ For development builds, desktop packages are also attached to [successful main-b
 | Linux AppImage / Debian package | `ChessPilot-linux-x64-packages` artifact; unzip it to find the `.AppImage` and `.deb` |
 | Linux installer | `ChessPilot-linux-x64-installer` artifact; unzip it to find the single `*-setup.run` installer |
 | Linux bundle | `ChessPilot-linux-x64` artifact; unzip it, then extract the enclosed `.tar.gz` |
-| macOS 11+ (experimental) | `ChessPilot-VERSION-macos-universal-experimental.zip` from a release; unzip it to get `ChessPilot.app`. In CI, the `ChessPilot-macos-universal-experimental` artifact contains that ZIP. See [macOS (experimental)](#macos-experimental). |
+| macOS 11+ (experimental) | `ChessPilot-VERSION-macos-universal-experimental.dmg` from a release; open it and drag ChessPilot to Applications. In CI, the `ChessPilot-macos-universal-experimental` artifact contains the DMG and a ZIP of the same app. See [macOS (experimental)](#macos-experimental). |
 | Android API 24+ | Choose a release APK for your architecture. Main-branch CI runs also provide `ChessPilot-android-candidates`, which use a temporary CI signing key and require maintainer re-signing before distribution. |
 
 The current Windows installer is unsigned. Existing Android APKs use a development signing key; production signing is still a publisher task. A file named “release” is a build mode, not proof of publisher signing. Review any security warning before choosing to install.
@@ -43,7 +43,7 @@ The macOS app is **experimental**. It is built and tested automatically on GitHu
 
 It is one universal app for Apple Silicon and Intel Macs on macOS 11 Big Sur or newer.
 
-1. Unzip the download and drag `ChessPilot.app` to Applications.
+1. Open the `.dmg` download and drag **ChessPilot** onto the **Applications** folder in that window, then eject the disk image.
 2. Open it. The app is not signed with an Apple Developer ID, so macOS blocks the first launch. Open **System Settings > Privacy & Security**, scroll down and click **Open Anyway** next to the ChessPilot message, then confirm. (On older macOS versions, right-click the app and choose **Open**.)
 3. Keep the first launch online. ChessPilot downloads the official universal Stockfish into `~/Library/Application Support/ChessPilot/engine` and checks it.
 4. Give it two permissions when asked, in **System Settings > Privacy & Security**:

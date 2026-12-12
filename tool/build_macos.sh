@@ -52,3 +52,20 @@ rm -f "$output"
 ditto -c -k --sequesterRsrc --keepParent "$app" "$output"
 (cd "$(dirname "$output")" && shasum -a 256 "$(basename "$output")" > "$(basename "$output").sha256")
 echo "Built $output"
+
+# Disk image for normal installs: open it and drag ChessPilot onto Applications.
+dmg="${output%.zip}.dmg"
+stage="$(mktemp -d)"
+ditto "$app" "$stage/ChessPilot.app"
+ln -s /Applications "$stage/Applications"
+rm -f "$dmg"
+hdiutil create -volname "ChessPilot" -srcfolder "$stage" -fs HFS+ -format UDZO -imagekey zlib-level=9 -ov "$dmg"
+rm -rf "$stage"
+# Check the image mounts and still holds a validly signed app.
+mount="$(mktemp -d)"
+hdiutil attach "$dmg" -readonly -nobrowse -mountpoint "$mount" > /dev/null
+codesign --verify --deep --strict "$mount/ChessPilot.app"
+test -L "$mount/Applications"
+hdiutil detach "$mount" > /dev/null
+(cd "$(dirname "$dmg")" && shasum -a 256 "$(basename "$dmg")" > "$(basename "$dmg").sha256")
+echo "Built $dmg"
