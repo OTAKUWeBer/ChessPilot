@@ -86,7 +86,7 @@ jobs:
           # Builds keep technical names; releases use short ones: ChessPilot-VERSION-Platform[-Kind].
           pick "ChessPilot-$V-windows-x64-setup.exe" out "ChessPilot-$V-Windows-Setup.exe"
           pick "ChessPilot-windows-x64.zip" out "ChessPilot-$V-Windows-Portable.zip"
-          pick "ChessPilot-$V-macos-universal-experimental.dmg" out "ChessPilot-$V-macOS.dmg"
+          pick "ChessPilot-$V-macos-universal.dmg" out "ChessPilot-$V-macOS.dmg"
           pick "ChessPilot-$V-linux-x86_64" out "ChessPilot-$V-Linux-Portable"
           pick "ChessPilot-$V-linux-x86_64.AppImage" out "ChessPilot-$V-Linux.AppImage"
           pick "chesspilot_${V}_amd64.deb" out "ChessPilot-$V-Linux.deb"

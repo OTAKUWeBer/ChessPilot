@@ -11,11 +11,11 @@ For development builds, desktop packages are also attached to [successful main-b
 | Device | Release file |
 | --- | --- |
 | Windows 10/11 x64 | `ChessPilot-VERSION-Windows-Setup.exe` (installer) or `ChessPilot-VERSION-Windows-Portable.zip` |
-| macOS 11+ (experimental) | `ChessPilot-VERSION-macOS.dmg`; open it and drag ChessPilot to Applications. See [macOS (experimental)](#macos-experimental). |
+| macOS 11+ | `ChessPilot-VERSION-macOS.dmg`; open it and drag ChessPilot to Applications. See [macOS](#macos). |
 | Linux x64 | `ChessPilot-VERSION-Linux.AppImage`, `ChessPilot-VERSION-Linux.deb`, `ChessPilot-VERSION-Linux-Setup.run` (per-user installer) or `ChessPilot-VERSION-Linux-Portable` (one file) |
 | Android 7+ (API 24) | `ChessPilot-VERSION-Android.apk` works on all supported phones; the `-arm64`, `-armv7` and `-x86_64` APKs are smaller. See [Android](#android). |
 
-CI artifacts keep longer build names: the installer is `ChessPilot-VERSION-windows-x64-setup.exe` inside `ChessPilot-windows-x64-installer`, the portable build is `ChessPilot-windows-x64.zip` inside `ChessPilot-windows-x64`, the Linux files are in `ChessPilot-linux-x64-portable`, `-packages` and `-installer`, the Mac DMG is in `ChessPilot-macos-universal-experimental`, and `ChessPilot-android-candidates` holds APKs signed with a temporary CI key that need maintainer re-signing before distribution.
+CI artifacts keep longer build names: the installer is `ChessPilot-VERSION-windows-x64-setup.exe` inside `ChessPilot-windows-x64-installer`, the portable build is `ChessPilot-windows-x64.zip` inside `ChessPilot-windows-x64`, the Linux files are in `ChessPilot-linux-x64-portable`, `-packages` and `-installer`, the Mac DMG is in `ChessPilot-macos-universal`, and `ChessPilot-android-candidates` holds APKs signed with a temporary CI key that need maintainer re-signing before distribution.
 
 The current Windows installer is unsigned. Existing Android APKs use a development signing key; production signing is still a publisher task. A file named “release” is a build mode, not proof of publisher signing. Review any security warning before choosing to install.
 
@@ -35,9 +35,9 @@ The setup EXE installs the supporting DLLs, model, data and licenses together. K
 
 **Update:** close ChessPilot and run the newer installer into the same folder. Existing engine, settings and cache are preserved. **Uninstall:** use Windows Installed apps or the Start menu uninstaller. Installer-owned files are removed; user-created engine/settings/cache files and existing logs are preserved.
 
-## macOS (experimental)
+## macOS
 
-The macOS app is **experimental**. I don't own a Mac, so it has only been tested on GitHub's Mac machines, never in a real game. If you have a Mac, please give it a try and [tell me how it went](https://github.com/OTAKUWeBer/ChessPilot/issues). Bug reports, screenshots and fixes are all very welcome, and you'd be helping every Mac user who comes after you.
+The Mac app has been played in real games on an Apple Silicon Mac, with click and drag moves and Auto. If something doesn't work on yours, please [open an issue](https://github.com/OTAKUWeBer/ChessPilot/issues) with the log from `~/Library/Logs/ChessPilot`.
 
 It is one universal app for Apple Silicon and Intel Macs on macOS 11 Big Sur or newer.
 
@@ -49,7 +49,7 @@ It is one universal app for Apple Silicon and Intel Macs on macOS 11 Big Sur or 
    - **Accessibility**, so it can move the mouse and play the move.
 5. Open a visible 2D board on your main display, choose your color and start Play or Auto on your turn. See [first game](#first-game).
 
-Limits of the experimental build: only the main display is read; the pointer does not return to the Play button after a move; and every new build may need the two permissions granted again because the app is ad-hoc signed. Settings live in `~/Library/Application Support/ChessPilot` and logs in `~/Library/Logs/ChessPilot`.
+Limits on macOS: only the main display is read; the pointer does not return to the Play button after a move; and every new build may need the two permissions granted again because the app is ad-hoc signed. Settings live in `~/Library/Application Support/ChessPilot` and logs in `~/Library/Logs/ChessPilot`.
 
 ## Linux x64
 

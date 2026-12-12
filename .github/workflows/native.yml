@@ -64,7 +64,7 @@ jobs:
           compression-level: 0
           retention-days: 7
   macos:
-    name: Desktop (macOS, experimental)
+    name: Desktop (macOS)
     runs-on: macos-15
     timeout-minutes: 50
     env:
@@ -151,12 +151,12 @@ jobs:
         run: cargo test --manifest-path native/Cargo.toml --release --locked --test macos_live -- --ignored --nocapture --test-threads 1
       - uses: actions/upload-artifact@v4
         with:
-          name: ChessPilot-macos-universal-experimental
+          name: ChessPilot-macos-universal
           path: |
-            app/build/macos/ChessPilot-*-macos-universal-experimental.zip
-            app/build/macos/ChessPilot-*-macos-universal-experimental.zip.sha256
-            app/build/macos/ChessPilot-*-macos-universal-experimental.dmg
-            app/build/macos/ChessPilot-*-macos-universal-experimental.dmg.sha256
+            app/build/macos/ChessPilot-*-macos-universal.zip
+            app/build/macos/ChessPilot-*-macos-universal.zip.sha256
+            app/build/macos/ChessPilot-*-macos-universal.dmg
+            app/build/macos/ChessPilot-*-macos-universal.dmg.sha256
           if-no-files-found: error
           compression-level: 0
           retention-days: 7

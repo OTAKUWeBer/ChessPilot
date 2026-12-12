@@ -27,9 +27,9 @@ They compare the converted model with reference predictions and play Human mode 
 
 Desktop CI runs all of these on Windows, Linux and macOS. Maia has not yet been checked on a physical Android phone.
 
-## macOS (experimental)
+## macOS
 
-The `Desktop (macOS, experimental)` CI job builds the universal app, runs the native and Flutter tests, real ONNX inference, Human mode and the Stockfish download, and then probes the runner's real display: the 3.2.0 build captured 1024×768 pixels at scale 1 and moved the pointer to the requested pixels. Click, Drag and Auto use the same tested input sequencing as Windows and Linux. A full game on a physical Mac, a Retina display (scale 2) and multi-display setups have not been confirmed; only the main display is read. Run the probe on a real Mac with the command in [BUILDING.md](BUILDING.md#macos-experimental).
+The `Desktop (macOS)` CI job builds the universal app, runs the native and Flutter tests, real ONNX inference, Human mode and the Stockfish download, and then probes the runner's real display: the 3.2.0 build captured 1024×768 pixels at scale 1 and moved the pointer to the requested pixels. Click, Drag and Auto use the same tested input sequencing as Windows and Linux. On 12 December 2026, 3.3.1 played real games on an Apple Silicon Mac: every click and drag move was delivered and confirmed on the board, in manual Play and Auto. Multi-display setups have not been confirmed; only the main display is read. Run the probe on a real Mac with the command in [BUILDING.md](BUILDING.md#macos).
 
 On a real Mac, also check that the ChessPilot window stays above the browser after it clicks the board, on every desktop and over a full-screen browser.
 

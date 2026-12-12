@@ -1,4 +1,4 @@
-//! Experimental macOS main-display capture and CoreGraphics pointer input.
+//! macOS main-display capture and CoreGraphics pointer input.
 //!
 //! Capture works in physical pixels (Retina screens are captured at full resolution).
 //! CoreGraphics events use points, so the pointer divides by the display's pixel scale.

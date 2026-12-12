@@ -17,7 +17,7 @@ if(NOT CHESSPILOT_DESKTOP_PLATFORM)
       set(CHESSPILOT_DESKTOP_PLATFORM linux-x64)
     endif()
   elseif(CMAKE_HOST_SYSTEM_NAME STREQUAL "Darwin")
-    # One universal (Apple Silicon + Intel) runtime for the experimental macOS app.
+    # One universal (Apple Silicon + Intel) runtime for the macOS app.
     set(CHESSPILOT_DESKTOP_PLATFORM macos-universal)
   else()
     message(FATAL_ERROR "Desktop builds currently support Windows, Linux and macOS")

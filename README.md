@@ -20,7 +20,7 @@
   <a href="docs/INSTALLING.md#windows-x64"><img src="https://img.shields.io/badge/Windows-0078D6?style=for-the-badge" alt="Windows installation" /></a>
   <a href="docs/INSTALLING.md#linux-x64"><img src="https://img.shields.io/badge/Linux-FCC624?style=for-the-badge&amp;logo=linux&amp;logoColor=black" alt="Linux installation" /></a>
   <a href="docs/INSTALLING.md#android"><img src="https://img.shields.io/badge/Android-3DDC84?style=for-the-badge&amp;logo=android&amp;logoColor=black" alt="Android installation" /></a>
-  <a href="docs/INSTALLING.md#macos-experimental"><img src="https://img.shields.io/badge/macOS-experimental-555555?style=for-the-badge&amp;logo=apple&amp;logoColor=white" alt="macOS installation (experimental)" /></a>
+  <a href="docs/INSTALLING.md#macos"><img src="https://img.shields.io/badge/macOS-000000?style=for-the-badge&amp;logo=apple&amp;logoColor=white" alt="macOS installation" /></a>
   <a href="native/"><img src="https://img.shields.io/badge/core-Rust-CE422B?style=for-the-badge&amp;logo=rust&amp;logoColor=white" alt="Rust core" /></a>
   <a href="app/lib/"><img src="https://img.shields.io/badge/UI-Flutter-02569B?style=for-the-badge&amp;logo=flutter&amp;logoColor=white" alt="Flutter interface" /></a>
 </p>
@@ -52,7 +52,7 @@ Turn on **Auto** and it repeats this every time your opponent replies: it waits,
 
 ## Supported platforms
 
-| | Windows | Linux | Android | macOS (experimental) |
+| | Windows | Linux | Android | macOS |
 | --- | --- | --- | --- | --- |
 | **Packages** | Setup EXE or portable bundle | Portable executable, AppImage, DEB or `.run` installer | ARMv7, ARM64, x86-64 or universal APK | DMG disk image with one universal app (Apple Silicon and Intel) |
 | **Requires** | x64 | x64 with X11, or a wlroots Wayland compositor with `grim` | Android 7.0+ (API 24) | macOS 11+ |
@@ -61,7 +61,7 @@ Turn on **Auto** and it repeats this every time your opponent replies: it waits,
 | **Interface** | Window beside your board | Window beside your board | Movable floating overlay | Window beside your board |
 | **Offline after setup** | Yes | Yes | Yes | Yes |
 
-**A note about the Mac version:** I don't own a Mac, so it has only been tested on GitHub's Mac machines, never in a real game. If you have a Mac, please give it a try and [tell me how it went](https://github.com/OTAKUWeBer/ChessPilot/issues). Bug reports, screenshots and fixes are all very welcome, and you'd be helping every Mac user who comes after you. Install steps are in the [macOS notes](docs/INSTALLING.md#macos-experimental).
+**Mac:** tested in real games on an Apple Silicon Mac, with click and drag moves and Auto. Thanks to [Vertixx01](https://github.com/Vertixx01) for testing and fixing it. Install steps are in the [macOS notes](docs/INSTALLING.md#macos).
 
 Not supported yet: iOS, and GNOME/KDE Wayland (portal) automation. See [platform evidence](docs/TESTING.md) for what has been tested and what is still open.
 
@@ -87,8 +87,9 @@ The same bundled [detection model](assets/models/chess_detection.onnx.sha256) is
 - **Manual Play doesn't wait:** if your opponent hasn't moved yet, it tells you and stops.
 - **macOS:** moves now land on the board, and the window stays on top. 3.3.1 also brings the chess window to the front before each move, which macOS 14 and newer need.
 - **Shortcuts (3.3.1):** <kbd>F</kbd> finds your color, <kbd>A</kbd> is Auto play.
+- **3.3.2:** Auto keeps going through one-off misreads, and the Mac app is no longer experimental.
 
-3.2 added Maia, a human-like engine with a rating slider, and the experimental Mac app. See the [3.3.1 release notes](docs/releases/3.3.1.md) for download choices, upgrades and limitations.
+3.2 added Maia, a human-like engine with a rating slider, and the Mac app. See the [3.3.2 release notes](docs/releases/3.3.2.md) for download choices, upgrades and limitations.
 
 ## Demo
 

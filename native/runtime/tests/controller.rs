@@ -676,7 +676,11 @@ fn auto_looks_again_after_one_shifted_or_outdated_frame() {
         &mut input,
         &mut engine,
         AutoRequest {
-            settings: &Settings::default(),
+            settings: &Settings {
+                kingside: true,
+                queenside: true,
+                ..Settings::default()
+            },
             color: Color::White,
             position: Some(known(E4)),
         },

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Build the experimental universal (Apple Silicon + Intel) macOS app and zip it.
+# Build the universal (Apple Silicon + Intel) macOS app and zip it.
 # Needs Xcode, Flutter, CMake and rustup with both Apple Rust targets installed.
 set -euo pipefail
 root="$(cd "$(dirname "$0")/.." && pwd)"
@@ -47,7 +47,7 @@ for binary in "$frameworks/libchesspilot_runtime.dylib" "$frameworks/libonnxrunt
 done
 
 version="$(sed -nE 's/^version: *([0-9]+\.[0-9]+\.[0-9]+).*/\1/p' "$root/app/pubspec.yaml")"
-output="$root/app/build/macos/ChessPilot-${version}-macos-universal-experimental.zip"
+output="$root/app/build/macos/ChessPilot-${version}-macos-universal.zip"
 rm -f "$output"
 ditto -c -k --sequesterRsrc --keepParent "$app" "$output"
 (cd "$(dirname "$output")" && shasum -a 256 "$(basename "$output")" > "$(basename "$output").sha256")
