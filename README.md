@@ -85,9 +85,10 @@ The same bundled [detection model](assets/models/chess_detection.onnx.sha256) is
 - **Auto color:** choose **Auto** and ChessPilot finds your color from the board when you press Play, which helps in online games where you don't know your side in advance.
 - **Phone panel color button:** switch Auto, White and Black from the floating panel without opening the app.
 - **Manual Play doesn't wait:** if your opponent hasn't moved yet, it tells you and stops.
-- **macOS:** moves now land on the board, and the window stays on top.
+- **macOS:** moves now land on the board, and the window stays on top. 3.3.1 also brings the chess window to the front before each move, which macOS 14 and newer need.
+- **Shortcuts (3.3.1):** <kbd>F</kbd> finds your color, <kbd>A</kbd> is Auto play.
 
-3.2 added Maia, a human-like engine with a rating slider, and the experimental Mac app. See the [3.3.0 release notes](docs/releases/3.3.0.md) for download choices, upgrades and limitations.
+3.2 added Maia, a human-like engine with a rating slider, and the experimental Mac app. See the [3.3.1 release notes](docs/releases/3.3.1.md) for download choices, upgrades and limitations.
 
 ## Demo
 
