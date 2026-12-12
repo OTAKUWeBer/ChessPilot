@@ -46,51 +46,10 @@ class MainActivity : FlutterActivity() {
                         startActivity(Intent.createChooser(send,"Share recent ChessPilot logs"))
                         result.success(null)
                     }
-                    "updateDevice" -> {
-                        val abi=Build.SUPPORTED_ABIS.firstOrNull().orEmpty()
-                        val folder=java.io.File(cacheDir,"updates").apply{mkdirs()}
-                        result.success(mapOf("abi" to abi,"dir" to folder.path))
-                    }
-                    "installApk" -> {
-                        val args=call.arguments as Map<*,*>
-                        val file=java.io.File(args["path"] as String)
-                        val expected=(args["sha256"] as String).removePrefix("sha256:").lowercase()
-                        val folder=java.io.File(cacheDir,"updates").canonicalFile
-                        check(file.canonicalFile.parentFile==folder && file.name.startsWith("ChessPilot-") && file.name.endsWith(".apk")) {"Invalid update file"}
-                        check(expected.length==64) {"The release did not publish a checksum for this file"}
-                        // Hashing ~100 MB takes a moment; keep it off the UI thread.
-                        Thread({
-                            val checked=runCatching {
-                                val digest=java.security.MessageDigest.getInstance("SHA-256")
-                                file.inputStream().use { input ->
-                                    val buffer=ByteArray(1 shl 16)
-                                    while(true){ val n=input.read(buffer); if(n<0) break; digest.update(buffer,0,n) }
-                                }
-                                val actual=digest.digest().joinToString(""){"%02x".format(it)}
-                                if(actual!=expected){ file.delete(); error("The download did not match its published checksum and was deleted") }
-                            }
-                            runOnUiThread {
-                                checked.fold({
-                                    if(Build.VERSION.SDK_INT>=26 && !packageManager.canRequestPackageInstalls()){
-                                        // Android lets an app install updates only after the user allows it once.
-                                        startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,Uri.parse("package:$packageName")))
-                                        result.success("permission")
-                                    } else {
-                                        val uri=androidx.core.content.FileProvider.getUriForFile(this,"$packageName.diagnostics",file)
-                                        startActivity(Intent(Intent.ACTION_VIEW).setDataAndType(uri,"application/vnd.android.package-archive")
-                                            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK))
-                                        result.success("installer")
-                                    }
-                                },{ result.error("update",it.message,null) })
-                            }
-                        },"ChessPilot update check").start()
-                    }
+                    "updateDevice" -> result.success(updateDevice())
+                    "installApk" -> installApk(call.arguments as Map<*,*>, result)
                     "openUrl" -> {
-                        // Only this project's release pages; the update notice is the only caller.
-                        val url=call.arguments as? String
-                        check(url!=null && url.startsWith("https://github.com/OTAKUWeBer/ChessPilot/releases/") && url.length<300 &&
-                            url.all{it.isLetterOrDigit() && it.code<128 || it in "/:.-_"}) {"Refusing to open that address"}
-                        startActivity(Intent(Intent.ACTION_VIEW,Uri.parse(url)).addCategory(Intent.CATEGORY_BROWSABLE))
+                        openReleasePage(call.arguments as? String)
                         result.success(null)
                     }
                     "enableTouch" -> {
@@ -128,6 +87,58 @@ class MainActivity : FlutterActivity() {
                 }
             } catch (error: Exception) { result.error("android_setup", error.message, null) }
         }
+    }
+    // In-app updates. Android always shows its own install screen; nothing installs silently.
+    private fun updateFolder() = java.io.File(cacheDir,"updates").apply{mkdirs()}
+    private fun updateDevice() = mapOf("abi" to Build.SUPPORTED_ABIS.firstOrNull().orEmpty(),"dir" to updateFolder().path)
+    /** Only this project's release pages; the update notice is the only caller. */
+    private fun openReleasePage(url: String?) {
+        check(url!=null && url.startsWith("https://github.com/OTAKUWeBer/ChessPilot/releases/") && url.length<300 &&
+            url.all{it.isLetterOrDigit() && it.code<128 || it in "/:.-_"}) {"Refusing to open that address"}
+        startActivity(Intent(Intent.ACTION_VIEW,Uri.parse(url)).addCategory(Intent.CATEGORY_BROWSABLE))
+    }
+    private fun sha256(file: java.io.File): String {
+        val digest=java.security.MessageDigest.getInstance("SHA-256")
+        file.inputStream().use { input ->
+            val buffer=ByteArray(1 shl 16)
+            var read=input.read(buffer)
+            while (read>=0) {
+                digest.update(buffer,0,read)
+                read=input.read(buffer)
+            }
+        }
+        return digest.digest().joinToString(""){"%02x".format(it)}
+    }
+    /** Checks the APK against GitHub's published SHA-256, then opens Android's installer. */
+    private fun installApk(args: Map<*,*>, result: MethodChannel.Result) {
+        val file=java.io.File(args["path"] as String)
+        val expected=(args["sha256"] as String).removePrefix("sha256:").lowercase()
+        check(file.canonicalFile.parentFile==updateFolder().canonicalFile && file.name.startsWith("ChessPilot-") && file.name.endsWith(".apk")) {"Invalid update file"}
+        check(expected.length==64) {"The release did not publish a checksum for this file"}
+        // Hashing ~100 MB takes a moment; keep it off the UI thread.
+        Thread({
+            val checked=runCatching {
+                if (sha256(file)!=expected) {
+                    file.delete()
+                    error("The download did not match its published checksum and was deleted")
+                }
+            }
+            runOnUiThread {
+                checked.mapCatching { openInstaller(file) }
+                    .fold({ result.success(it) },{ result.error("update",it.message,null) })
+            }
+        },"ChessPilot update check").start()
+    }
+    private fun openInstaller(file: java.io.File): String {
+        if (Build.VERSION.SDK_INT>=26 && !packageManager.canRequestPackageInstalls()) {
+            // Android lets an app install updates only after the user allows it once.
+            startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,Uri.parse("package:$packageName")))
+            return "permission"
+        }
+        val uri=androidx.core.content.FileProvider.getUriForFile(this,"$packageName.diagnostics",file)
+        startActivity(Intent(Intent.ACTION_VIEW).setDataAndType(uri,"application/vnd.android.package-archive")
+            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK))
+        return "installer"
     }
     private fun requestCaptureConsent() {
         try {
