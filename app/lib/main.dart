@@ -363,8 +363,8 @@ class _PilotControlsState extends State<PilotControls> {
                 ),
                 content: Text(
                   controller.isAndroid
-                      ? 'Choose your color, enable touch control, then share your entire display.\n\nSwitch to the board and tap the floating bubble for Play, Auto and Stop. Drag the bubble or panel header to move it away from the board.\n\nStart Play or Auto on your turn. Tap Stop to pause; opening this dashboard also pauses moves.'
-                      : 'W / B — choose color\n← / → — analysis depth\n↑ / ↓ — screenshot delay\nD / C — drag / click before choosing color\nP — play next move\nA — toggle Auto (start on your turn)\nK / Q — castling rights\nEsc — stop and change color',
+                      ? 'Choose your color (Auto finds it from the board), enable touch control, then share your entire display.\n\nSwitch to the board and tap the floating bubble for Play, Auto and Stop. The small W / B / Auto button in the panel switches your color between moves. Drag the bubble or panel header to move it away from the board.\n\nStart Play or Auto on your turn. Tap Stop to pause; opening this dashboard also pauses moves.'
+                      : 'A / W / B — choose Auto, White or Black\n← / → — depth (Stockfish) or rating (Maia)\n↑ / ↓ — screenshot delay\nD / C — drag / click before choosing color\nP — play next move\nA — toggle Auto play, once a color is chosen (start on your turn)\nK / Q — castling rights\nEsc — stop and change color',
                 ),
                 actions: [
                   TextButton(
@@ -934,14 +934,14 @@ class _PilotControlsState extends State<PilotControls> {
                 ),
                 const SizedBox(width: 8),
                 Expanded(
-                  child: FilledButton.tonal(
+                  child: FilledButton(
                     onPressed: () => selectColor('White'),
                     child: const FittedBox(child: Text('White')),
                   ),
                 ),
                 const SizedBox(width: 8),
                 Expanded(
-                  child: FilledButton.tonal(
+                  child: FilledButton(
                     onPressed: () => selectColor('Black'),
                     child: const FittedBox(child: Text('Black')),
                   ),
