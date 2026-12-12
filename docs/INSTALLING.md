@@ -229,6 +229,10 @@ Safety:
 - Every download is checked against the SHA-256 checksum GitHub publishes for that file. A file that doesn't match is deleted, and nothing is installed.
 - Choosing **Later** changes nothing. If an update fails, the installed version is kept and you can download the update yourself.
 - The pop-up never appears during a move or while Auto is on; a small notice appears instead.
+- Linux downloads go to your own `~/.cache/chesspilot/updates` folder, never the shared `/tmp`, so another account on the computer can't swap the file. Old downloads are removed the next time ChessPilot starts.
+- What the checksum proves: the file is exactly the one published on the release page. It doesn't protect against someone who takes over the project's GitHub account, which is true of any GitHub download.
+
+On a Mac, macOS treats each update as a new app, so it asks again for Screen Recording and Accessibility. If ChessPilot is already listed there, remove it with the minus button and add it again.
 
 ## If setup fails
 

@@ -228,7 +228,10 @@ class _PilotControlsState extends State<PilotControls> {
     if (widget.controller == null &&
         !Platform.environment.containsKey('FLUTTER_TEST')) {
       // Wait a moment so the check never slows down startup.
-      Future.delayed(const Duration(seconds: 5), checkForUpdate).then((found) {
+      Future.delayed(const Duration(seconds: 5), () async {
+        await controller.clearOldUpdates();
+        return checkForUpdate();
+      }).then((found) {
         if (mounted && found != null) {
           setState(() => update = found);
           // Never interrupt a move or Auto; the small notice is enough then.

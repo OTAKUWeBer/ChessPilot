@@ -106,8 +106,8 @@ extern "C" {
     static kAXTrustedCheckOptionPrompt: *const c_void;
 }
 
-pub const SCREEN_RECORDING_HELP: &str = "Allow ChessPilot in System Settings > Privacy & Security > Screen Recording, then quit and reopen ChessPilot";
-pub const ACCESSIBILITY_HELP: &str = "Allow ChessPilot in System Settings > Privacy & Security > Accessibility so it can move the mouse, then try again";
+pub const SCREEN_RECORDING_HELP: &str = "Allow ChessPilot in System Settings > Privacy & Security > Screen Recording, then quit and reopen ChessPilot. If it is already on (for example after an update), remove ChessPilot from the list with the minus button and add it again";
+pub const ACCESSIBILITY_HELP: &str = "Allow ChessPilot in System Settings > Privacy & Security > Accessibility so it can move the mouse, then try again. If it is already on (for example after an update), remove ChessPilot from the list with the minus button and add it again";
 
 /// Releases a CoreFoundation-style reference when it leaves scope.
 struct Owned(Ref, unsafe extern "C" fn(Ref));

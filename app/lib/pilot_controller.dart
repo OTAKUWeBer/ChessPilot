@@ -279,10 +279,35 @@ class PilotController extends ChangeNotifier {
     return (
       kind: reply['kind'] as String,
       abi: '',
-      folder: Directory(
-        '${Directory.systemTemp.path}${Platform.pathSeparator}chesspilot-updates',
-      ),
+      folder: desktopUpdateFolder(),
     );
+  }
+
+  /// Linux's temporary folder is shared by every account, so updates go to the user's own
+  /// cache there. Windows and macOS temporary folders are already per-user.
+  static Directory desktopUpdateFolder() {
+    final env = Platform.environment;
+    final separator = Platform.pathSeparator;
+    if (Platform.isLinux) {
+      final cache = env['XDG_CACHE_HOME']?.startsWith('/') == true
+          ? env['XDG_CACHE_HOME']!
+          : '${env['HOME']}/.cache';
+      return Directory('$cache/chesspilot/updates');
+    }
+    return Directory(
+      '${Directory.systemTemp.path}${separator}chesspilot-updates',
+    );
+  }
+
+  /// Removes downloads left by an earlier update; the installers do not clean up after
+  /// themselves, and Android APKs are about 100 MB.
+  Future<void> clearOldUpdates() async {
+    try {
+      final folder = (await updateTarget()).folder;
+      if (await folder.exists()) await folder.delete(recursive: true);
+    } catch (_) {
+      // A file still in use (such as a setup that is finishing) is removed next time.
+    }
   }
 
   /// Checks the file's SHA-256 and starts installing it. Desktop: ChessPilot must quit

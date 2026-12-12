@@ -70,7 +70,11 @@ class _UpdateDialogState extends State<UpdateDialog> {
         Navigator.of(context).pop();
       } else {
         // The installer waits for ChessPilot to close, then reopens the new version.
-        await widget.controller.close().catchError((Object _) {});
+        // Never wait forever: the installer is already waiting for ChessPilot to exit.
+        await widget.controller
+            .close()
+            .timeout(const Duration(seconds: 5))
+            .catchError((Object _) {});
         exit(0);
       }
     } on UpdateCancelled {
@@ -118,6 +122,9 @@ class _UpdateDialogState extends State<UpdateDialog> {
                   Text(
                     widget.controller.isAndroid
                         ? 'The update is downloaded and checked, then Android asks you to confirm the install.'
+                        : Platform.isMacOS
+                        // An ad-hoc signed app is a new app to macOS after each update.
+                        ? 'The update is downloaded and checked, then ChessPilot closes, updates and opens again.\n\nmacOS then asks again for Screen Recording and Accessibility. If ChessPilot is already listed there, remove it with the minus button and add it again.'
                         : 'The update is downloaded and checked, then ChessPilot closes, updates and opens again.',
                     style: const TextStyle(fontSize: 12, color: Colors.white70),
                   ),

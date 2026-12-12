@@ -42,6 +42,8 @@ fn kind_for(exe: Option<&Path>, appimage: bool) -> &'static str {
         let data = std::env::var_os("XDG_DATA_HOME")
             .map(PathBuf::from)
             .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".local/share")));
+        // current_exe() is fully resolved; resolve the data folder too (it may be a link).
+        let data = data.map(|d| d.canonicalize().unwrap_or(d));
         if data.is_some_and(|d| exe.starts_with(d.join("chesspilot"))) {
             return "linux-run";
         }
@@ -57,6 +59,25 @@ fn macos_bundle(exe: &Path) -> Option<PathBuf> {
     (bundle.extension()? == "app").then(|| bundle.to_path_buf())
 }
 
+/// Another account must not be able to swap the file between the checksum and the
+/// install, so it has to sit in a folder only this user can change. Windows and macOS
+/// temporary folders are per-user already; Linux downloads go to ~/.cache.
+#[cfg(target_os = "linux")]
+fn private_folder(folder: &Path) -> Result<(), String> {
+    use std::os::unix::fs::MetadataExt;
+    let meta = std::fs::symlink_metadata(folder).map_err(|e| e.to_string())?;
+    if !meta.is_dir() || meta.uid() != unsafe { libc::getuid() } || meta.mode() & 0o022 != 0 {
+        return Err(
+            "The update folder is not private to this user; download the update instead".into(),
+        );
+    }
+    Ok(())
+}
+#[cfg(not(target_os = "linux"))]
+fn private_folder(_: &Path) -> Result<(), String> {
+    Ok(())
+}
+
 /// Checks the download, then starts installing it. On success the caller must quit
 /// ChessPilot promptly: the helper waits for this process to end before replacing it.
 pub fn apply(path: &Path, sha256: &str) -> Result<(), String> {
@@ -64,9 +85,11 @@ pub fn apply(path: &Path, sha256: &str) -> Result<(), String> {
         .file_name()
         .and_then(|n| n.to_str())
         .ok_or("Invalid update file")?;
-    if !name.starts_with("ChessPilot-") || !path.is_file() {
+    let plain_file = std::fs::symlink_metadata(path).is_ok_and(|m| m.file_type().is_file());
+    if !name.starts_with("ChessPilot-") || !plain_file {
         return Err("Invalid update file".into());
     }
+    private_folder(path.parent().ok_or("Invalid update file")?)?;
     let expected = sha256.strip_prefix("sha256:").unwrap_or(sha256);
     if expected.len() != 64 || !expected.bytes().all(|b| b.is_ascii_hexdigit()) {
         return Err("The release did not publish a checksum for this file".into());
@@ -96,10 +119,14 @@ pub fn apply(path: &Path, sha256: &str) -> Result<(), String> {
 #[cfg(windows)]
 mod platform {
     use std::{os::windows::process::CommandExt, path::Path, process::Command};
-    const DETACHED: u32 = 0x0000_0008 | 0x0000_0200 | 0x0800_0000;
-    const PORTABLE: &str = r#"param($ProcessId, $Zip, $Dir, $Exe)
-$ErrorActionPreference = 'Stop'
-try { Wait-Process -Id $ProcessId -Timeout 120 -ErrorAction SilentlyContinue } catch {}
+    /// CREATE_NO_WINDOW | CREATE_NEW_PROCESS_GROUP: no console flashes (robocopy is a
+    /// console program) and the helper is not tied to ChessPilot's console group.
+    const HIDDEN: u32 = 0x0800_0000 | 0x0000_0200;
+    /// Waits for ChessPilot to exit, copies the new files over the old ones and reopens
+    /// the app. If ChessPilot never exits it changes nothing, so no second copy starts.
+    const PORTABLE: &str = r#"$ErrorActionPreference = 'Stop'
+Wait-Process -Id $ProcessId -Timeout 120 -ErrorAction SilentlyContinue
+if (Get-Process -Id $ProcessId -ErrorAction SilentlyContinue) { exit 1 }
 $stage = Join-Path ([IO.Path]::GetTempPath()) ('chesspilot-update-' + [guid]::NewGuid())
 try {
   Expand-Archive -LiteralPath $Zip -DestinationPath $stage
@@ -115,6 +142,32 @@ try {
   Start-Process -FilePath $Exe -WorkingDirectory $Dir
 }
 "#;
+    /// A PowerShell string literal: single quotes, with embedded quotes doubled.
+    fn literal(value: &std::ffi::OsStr) -> Result<String, String> {
+        let text = value.to_str().ok_or("Unsupported characters in a path")?;
+        Ok(format!("'{}'", text.replace('\'', "''")))
+    }
+    /// -EncodedCommand takes Base64 of UTF-16LE text. Unlike -File, it is not blocked by
+    /// an execution policy, so the update cannot silently fail to start.
+    fn encoded(script: &str) -> String {
+        const TABLE: &[u8; 64] =
+            b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+        let bytes: Vec<u8> = script.encode_utf16().flat_map(u16::to_le_bytes).collect();
+        let mut out = String::with_capacity(bytes.len().div_ceil(3) * 4);
+        for chunk in bytes.chunks(3) {
+            let n = (u32::from(chunk[0]) << 16)
+                | (u32::from(*chunk.get(1).unwrap_or(&0)) << 8)
+                | u32::from(*chunk.get(2).unwrap_or(&0));
+            for (i, shift) in [18, 12, 6, 0].into_iter().enumerate() {
+                out.push(if i <= chunk.len() {
+                    TABLE[(n >> shift) as usize & 63] as char
+                } else {
+                    '='
+                });
+            }
+        }
+        out
+    }
     pub fn apply(kind: &str, file: &Path) -> Result<(), String> {
         if kind == "windows-setup" {
             // The setup closes ChessPilot, updates it in place and starts it again.
@@ -126,33 +179,47 @@ try {
                     "/CLOSEAPPLICATIONS",
                     "/relaunch=1",
                 ])
-                .creation_flags(DETACHED)
+                .creation_flags(HIDDEN)
                 .spawn()
                 .map_err(|e| format!("Could not start the installer: {e}"))?;
             return Ok(());
         }
         let exe = std::env::current_exe().map_err(|e| e.to_string())?;
         let dir = exe.parent().ok_or("Unknown app folder")?;
-        let script = file.with_extension("ps1");
-        std::fs::write(&script, PORTABLE).map_err(|e| e.to_string())?;
+        // Find out now, while ChessPilot is still open, whether the folder can be updated.
+        let probe = dir.join(".chesspilot-update-check");
+        std::fs::write(&probe, b"").map_err(|_| {
+            format!(
+                "{} is not writable; download the update instead",
+                dir.display()
+            )
+        })?;
+        let _ = std::fs::remove_file(probe);
+        let script = format!(
+            "$ProcessId = {}\n$Zip = {}\n$Dir = {}\n$Exe = {}\n{PORTABLE}",
+            std::process::id(),
+            literal(file.as_os_str())?,
+            literal(dir.as_os_str())?,
+            literal(exe.as_os_str())?,
+        );
         Command::new("powershell.exe")
-            .args([
-                "-NoProfile",
-                "-ExecutionPolicy",
-                "Bypass",
-                "-WindowStyle",
-                "Hidden",
-                "-File",
-            ])
-            .arg(&script)
-            .arg(std::process::id().to_string())
-            .arg(file)
-            .arg(dir)
-            .arg(&exe)
-            .creation_flags(DETACHED)
+            .args(["-NoProfile", "-NonInteractive", "-WindowStyle", "Hidden"])
+            .args(["-EncodedCommand", &encoded(&script)])
+            .creation_flags(HIDDEN)
             .spawn()
             .map_err(|e| format!("Could not start the updater: {e}"))?;
         Ok(())
+    }
+    #[cfg(test)]
+    #[test]
+    fn encoded_commands_are_base64_of_utf16() {
+        // "ab" in UTF-16LE is 61 00 62 00.
+        assert_eq!(encoded("ab"), "YQBiAA==");
+        assert_eq!(encoded("abc"), "YQBiAGMA");
+        assert_eq!(
+            literal(std::ffi::OsStr::new("C:\\it's")).unwrap(),
+            "'C:\\it''s'"
+        );
     }
 }
 
@@ -222,16 +289,25 @@ open "$app""#;
                 let target = std::env::var_os("APPIMAGE").ok_or("Unknown AppImage path")?;
                 let target = Path::new(&target);
                 let staged = target.with_extension("AppImage.update");
-                std::fs::copy(file, &staged).map_err(|e| e.to_string())?;
-                std::fs::set_permissions(&staged, std::fs::Permissions::from_mode(0o755))
-                    .map_err(|e| e.to_string())?;
-                // Renaming over a running AppImage is safe: the old file stays open.
-                std::fs::rename(&staged, target).map_err(|e| e.to_string())?;
+                let placed = std::fs::copy(file, &staged)
+                    .and_then(|_| {
+                        std::fs::set_permissions(&staged, std::fs::Permissions::from_mode(0o755))
+                    })
+                    // Renaming over a running AppImage is safe: the old file stays open.
+                    .and_then(|_| std::fs::rename(&staged, target));
+                if let Err(error) = placed {
+                    let _ = std::fs::remove_file(&staged);
+                    return Err(error.to_string());
+                }
                 let _ = std::fs::remove_file(file);
-                detached(
+                // The update is in place; failing to reopen only means opening it by hand.
+                if let Err(error) = detached(
                     &(String::from(WAIT) + r#"exec "$2""#),
                     &[target.as_os_str()],
-                )
+                ) {
+                    log::warn!(target:"update", "Updated, but could not reopen: {error}");
+                }
+                Ok(())
             }
             "linux-deb" => {
                 let status = Command::new("pkexec")
