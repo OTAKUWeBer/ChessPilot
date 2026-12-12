@@ -67,3 +67,82 @@ fn pointer_moves_to_requested_pixels_and_releases_the_button() {
     pointer.move_to(PixelPoint { x: 360, y: 300 }).unwrap();
     pointer.left_button(false).unwrap();
 }
+
+#[test]
+#[ignore = "Requires CHESSPILOT_MACOS_LIVE_TEST=1, Accessibility permission and Swift; moves the pointer"]
+fn drag_and_click_gestures_reach_a_real_window() {
+    use chesspilot_core::{board::Point, config::MoveMode};
+    use chesspilot_runtime::desktop::input::mac_move;
+    use std::{
+        io::{BufRead, BufReader},
+        process::{Command, Stdio},
+        sync::{atomic::AtomicBool, mpsc},
+        time::Duration,
+    };
+    assert_eq!(
+        std::env::var("CHESSPILOT_MACOS_LIVE_TEST").as_deref(),
+        Ok("1")
+    );
+    let script = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../tool/macos_click_target.swift"
+    );
+    let mut target = Command::new("swift")
+        .arg(script)
+        .stdout(Stdio::piped())
+        .spawn()
+        .expect("swift is needed to open the click target window");
+    let (tx, rx) = mpsc::channel();
+    let stdout = target.stdout.take().unwrap();
+    std::thread::spawn(move || {
+        for line in BufReader::new(stdout).lines().map_while(Result::ok) {
+            let _ = tx.send(line);
+        }
+    });
+    // Compiling the script can take a while on a cold runner.
+    assert_eq!(
+        rx.recv_timeout(Duration::from_secs(180)).as_deref(),
+        Ok("ready")
+    );
+    let scale = macos::main_display_scale().unwrap();
+    // The window spans points 100..500 on both axes; gestures stay well inside it.
+    let at = |x: f64, y: f64| Point {
+        x: x * scale,
+        y: y * scale,
+    };
+    let mut pointer = macos::MacPointer::new().unwrap();
+    let cancelled = AtomicBool::new(false);
+    mac_move(
+        &mut pointer,
+        at(160., 160.),
+        at(420., 420.),
+        MoveMode::Drag,
+        &cancelled,
+    )
+    .unwrap();
+    mac_move(
+        &mut pointer,
+        at(160., 420.),
+        at(420., 160.),
+        MoveMode::Click,
+        &cancelled,
+    )
+    .unwrap();
+    std::thread::sleep(Duration::from_millis(500));
+    let _ = target.kill();
+    let _ = target.wait();
+    let events: Vec<String> = rx.try_iter().collect();
+    println!("Window received: {events:?}");
+    let count = |name: &str| events.iter().filter(|e| *e == name).count();
+    // One drag (press, drags, release) and one click move (two press/release pairs).
+    assert_eq!(
+        count("down"),
+        3,
+        "presses must reach the window: {events:?}"
+    );
+    assert_eq!(count("up"), 3, "releases must reach the window: {events:?}");
+    assert!(
+        count("dragged") >= 1,
+        "the drag must be seen as a drag: {events:?}"
+    );
+}

@@ -2,6 +2,8 @@
 //!
 //! Capture works in physical pixels (Retina screens are captured at full resolution).
 //! CoreGraphics events use points, so the pointer divides by the display's pixel scale.
+//! The pointer is moved by posting mouse events, never by warping: after a warp macOS
+//! ignores mouse input for about 0.25 s, which swallowed every press of a fast gesture.
 //! Both need user consent: Screen Recording for capture, Accessibility for input.
 use super::{
     input::{PixelPoint, Pointer},
@@ -42,6 +44,7 @@ const LEFT_MOUSE_DRAGGED: u32 = 6;
 const LEFT_BUTTON: u32 = 0;
 const HID_EVENT_TAP: u32 = 0;
 const COMBINED_SESSION_STATE: i32 = 0;
+const HID_SYSTEM_STATE: i32 = 1;
 const MOUSE_EVENT_CLICK_STATE: u32 = 1;
 // kCGImageAlphaNoneSkipLast | kCGBitmapByteOrder32Big: bytes are R, G, B, padding.
 const RGBX_BITMAP: u32 = 5 | (4 << 12);
@@ -78,7 +81,8 @@ extern "C" {
     fn CGEventSetIntegerValueField(event: Ref, field: u32, value: i64);
     fn CGEventPost(tap: u32, event: Ref);
     fn CGEventSourceButtonState(state: i32, button: u32) -> bool;
-    fn CGWarpMouseCursorPosition(point: CGPoint) -> i32;
+    fn CGEventSourceCreate(state: i32) -> Ref;
+    fn CGEventSourceSetLocalEventsSuppressionInterval(source: Ref, seconds: f64);
 }
 #[link(name = "CoreFoundation", kind = "framework")]
 extern "C" {
@@ -224,6 +228,8 @@ pub struct MacPointer {
     held: bool,
     scale: f64,
     position: CGPoint,
+    /// Our own event source, with no suppression window after its events.
+    source: Owned,
 }
 impl MacPointer {
     pub fn new() -> Result<Self, String> {
@@ -233,10 +239,16 @@ impl MacPointer {
         if unsafe { CGEventSourceButtonState(COMBINED_SESSION_STATE, LEFT_BUTTON) } {
             return Err("Release the mouse button before starting a move".into());
         }
+        let source = Owned(unsafe { CGEventSourceCreate(HID_SYSTEM_STATE) }, cf_release);
+        if source.0.is_null() {
+            return Err("Could not create a mouse event source".into());
+        }
+        unsafe { CGEventSourceSetLocalEventsSuppressionInterval(source.0, 0.0) };
         Ok(Self {
             held: false,
             scale: main_display_scale()?,
             position: current_location()?,
+            source,
         })
     }
     /// Converts captured physical pixels to CoreGraphics points.
@@ -246,7 +258,7 @@ impl MacPointer {
     fn post(&self, kind: u32) -> Result<(), String> {
         unsafe {
             let event = Owned(
-                CGEventCreateMouseEvent(null_mut(), kind, self.position, LEFT_BUTTON),
+                CGEventCreateMouseEvent(self.source.0, kind, self.position, LEFT_BUTTON),
                 cf_release,
             );
             if event.0.is_null() {
@@ -274,20 +286,25 @@ impl Pointer for MacPointer {
     fn move_to(&mut self, point: PixelPoint) -> Result<(), String> {
         let (x, y) = self.to_points(point);
         self.position = CGPoint { x, y };
-        if unsafe { CGWarpMouseCursorPosition(self.position) } != 0 {
-            return Err("Move pointer failed".into());
-        }
-        // Apps only see a drag when dragged events arrive while the button is held.
+        // The event moves the cursor; apps only see a drag when dragged events arrive
+        // while the button is held.
         self.post(if self.held {
             LEFT_MOUSE_DRAGGED
         } else {
             MOUSE_MOVED
         })?;
-        let actual = current_location()?;
-        if (actual.x - x).abs() > 1.0 || (actual.y - y).abs() > 1.0 {
-            return Err("Pointer position was clipped or changed".into());
+        // The window server applies the event asynchronously; give it a moment to land.
+        let deadline = Instant::now() + std::time::Duration::from_millis(150);
+        loop {
+            let actual = current_location()?;
+            if (actual.x - x).abs() <= 1.0 && (actual.y - y).abs() <= 1.0 {
+                return Ok(());
+            }
+            if Instant::now() >= deadline {
+                return Err("Pointer position was clipped or changed".into());
+            }
+            std::thread::sleep(std::time::Duration::from_millis(2));
         }
-        Ok(())
     }
     fn left_button(&mut self, down: bool) -> Result<(), String> {
         if down {
