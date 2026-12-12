@@ -6,18 +6,16 @@ Choose the package for your device. Installing a downloaded app does not require
 
 Download the package for your platform from [GitHub Releases](https://github.com/OTAKUWeBer/ChessPilot/releases). Release files can be downloaded directly; only the Windows portable ZIP needs extracting. The Linux portable executable/AppImage must be marked executable before launching. Check that the release/version matches the one you intend to install.
 
-For development builds, desktop packages are also attached to [successful main-branch builds](https://github.com/OTAKUWeBer/ChessPilot/actions/workflows/native.yml?query=branch%3Amain). GitHub may require sign-in to download these CI artifacts, and older artifacts may expire. The table below describes their contents; published releases use the filenames listed in the [release notes](releases/3.2.0.md).
+For development builds, desktop packages are also attached to [successful main-branch builds](https://github.com/OTAKUWeBer/ChessPilot/actions/workflows/native.yml?query=branch%3Amain). GitHub may require sign-in to download these CI artifacts, and older artifacts may expire. The table below lists the release files; CI artifact names follow it.
 
-| Device | Package |
+| Device | Release file |
 | --- | --- |
-| Windows x64 | `ChessPilot-windows-x64-installer` artifact; unzip it to find the setup EXE |
-| Windows portable | Release: `ChessPilot-VERSION-windows-x64-portable.zip`. CI: unzip the `ChessPilot-windows-x64` artifact, then extract its enclosed `ChessPilot-windows-x64.zip`. |
-| Linux one-file app | `ChessPilot-linux-x64-portable` artifact; unzip it to find `ChessPilot-VERSION-linux-x86_64` |
-| Linux AppImage / Debian package | `ChessPilot-linux-x64-packages` artifact; unzip it to find the `.AppImage` and `.deb` |
-| Linux installer | `ChessPilot-linux-x64-installer` artifact; unzip it to find the single `*-setup.run` installer |
-| Linux bundle | `ChessPilot-linux-x64` artifact; unzip it, then extract the enclosed `.tar.gz` |
-| macOS 11+ (experimental) | `ChessPilot-VERSION-macos-universal-experimental.dmg` from a release; open it and drag ChessPilot to Applications. In CI, the `ChessPilot-macos-universal-experimental` artifact contains the DMG and a ZIP of the same app. See [macOS (experimental)](#macos-experimental). |
-| Android API 24+ | Choose a release APK for your architecture. Main-branch CI runs also provide `ChessPilot-android-candidates`, which use a temporary CI signing key and require maintainer re-signing before distribution. |
+| Windows 10/11 x64 | `ChessPilot-VERSION-Windows-Setup.exe` (installer) or `ChessPilot-VERSION-Windows-Portable.zip` |
+| macOS 11+ (experimental) | `ChessPilot-VERSION-macOS.dmg`; open it and drag ChessPilot to Applications. See [macOS (experimental)](#macos-experimental). |
+| Linux x64 | `ChessPilot-VERSION-Linux.AppImage`, `ChessPilot-VERSION-Linux.deb`, `ChessPilot-VERSION-Linux-Setup.run` (per-user installer) or `ChessPilot-VERSION-Linux-Portable` (one file) |
+| Android 7+ (API 24) | `ChessPilot-VERSION-Android.apk` works on all supported phones; the `-arm64`, `-armv7` and `-x86_64` APKs are smaller. See [Android](#android). |
+
+CI artifacts keep longer build names: the installer is `ChessPilot-VERSION-windows-x64-setup.exe` inside `ChessPilot-windows-x64-installer`, the portable build is `ChessPilot-windows-x64.zip` inside `ChessPilot-windows-x64`, the Linux files are in `ChessPilot-linux-x64-portable`, `-packages` and `-installer`, the Mac DMG is in `ChessPilot-macos-universal-experimental`, and `ChessPilot-android-candidates` holds APKs signed with a temporary CI key that need maintainer re-signing before distribution.
 
 The current Windows installer is unsigned. Existing Android APKs use a development signing key; production signing is still a publisher task. A file named “release” is a build mode, not proof of publisher signing. Review any security warning before choosing to install.
 
@@ -27,7 +25,7 @@ Publisher signing configuration, developer identity verification and the Play Pr
 
 The installer requires Windows 10 build 17763 or newer and x64 execution support. Native x64 is the tested build; ARM64 emulation has not been verified.
 
-1. Extract the installer artifact ZIP and run `ChessPilot-VERSION-windows-x64-setup.exe`.
+1. Run `ChessPilot-VERSION-Windows-Setup.exe`.
 2. Choose the installation folder. The default is `%LOCALAPPDATA%\Programs\ChessPilot`; a different writable folder is supported. Installation is per-user and normally needs no administrator access.
 3. Choose whether to add a desktop shortcut. Setup creates a Start menu shortcut.
 4. Open ChessPilot from the shortcut. If Stockfish is missing, the compact downloader installs a CPU-compatible official engine in the app folder, then opens the controls. Keep the first launch online and let setup finish.
@@ -57,11 +55,11 @@ Limits of the experimental build: only the main display is read; the pointer doe
 
 ### One-file portable app
 
-Download `ChessPilot-VERSION-linux-x86_64`, or extract it from the portable CI artifact. Replace `VERSION` below with the downloaded version:
+Download `ChessPilot-VERSION-Linux-Portable`, or extract it from the portable CI artifact. Replace `VERSION` below with the downloaded version:
 
 ```sh
-chmod +x ./ChessPilot-VERSION-linux-x86_64
-./ChessPilot-VERSION-linux-x86_64
+chmod +x ./ChessPilot-VERSION-Linux-Portable
+./ChessPilot-VERSION-Linux-Portable
 ```
 
 This is a self-extracting executable file. It starts ChessPilot directly, needs no installer or FUSE, and carries its libraries and detector model. Temporary application files are removed when it exits normally. Keep the file anywhere; no menu entry is installed. Stockfish downloads/cache live under `${XDG_DATA_HOME:-$HOME/.local/share}/chesspilot/native`, and engine options live in the enclosing `chesspilot` folder. They survive moving or replacing the executable.
@@ -73,8 +71,8 @@ Release CI uses Ubuntu 22.04 as its build baseline for broader compatibility. Th
 ### AppImage
 
 ```sh
-chmod +x ./ChessPilot-VERSION-linux-x86_64.AppImage
-./ChessPilot-VERSION-linux-x86_64.AppImage
+chmod +x ./ChessPilot-VERSION-Linux.AppImage
+./ChessPilot-VERSION-Linux.AppImage
 ```
 
 If FUSE mounting is unavailable, launch with `--appimage-extract-and-run`. The AppImage includes the same application payload and uses the same persistent user-data location as the extensionless portable executable. Replace the file to update; no system installation is required.
@@ -82,17 +80,17 @@ If FUSE mounting is unavailable, launch with `--appimage-extract-and-run`. The A
 ### Debian / Ubuntu / Mint
 
 ```sh
-sudo apt install ./chesspilot_VERSION_amd64.deb
+sudo apt install ./ChessPilot-VERSION-Linux.deb
 ```
 
 Open ChessPilot from the applications menu or run `chesspilot`. The package installs application files in `/opt/chesspilot`; Stockfish and options stay in your user-data folder, so the app needs no administrator privileges. Install a newer DEB to update. `sudo apt remove chesspilot` removes the application while keeping your user data. The package declares the minimum glibc required by its payload; use a release built on the documented Ubuntu baseline rather than an Arch-built DEB on older distributions.
 
 ### Optional installer
 
-Download the single `ChessPilot-VERSION-linux-x64-setup.run` file from a published release, or extract it from the installer CI artifact. Close ChessPilot before installing or updating, then run from the download folder:
+Download the single `ChessPilot-VERSION-Linux-Setup.run` file from a published release, or extract it from the installer CI artifact. Close ChessPilot before installing or updating, then run from the download folder:
 
 ```sh
-sh ./ChessPilot-VERSION-linux-x64-setup.run
+sh ./ChessPilot-VERSION-Linux-Setup.run
 ```
 
 Replace `VERSION` with the downloaded filename's version. No `sudo`, FUSE, Flutter SDK or manual library copying is needed. Setup shows extraction/integrity progress, installs under `${XDG_DATA_HOME:-$HOME/.local/share}/chesspilot/app`, and adds **ChessPilot** to your applications menu. You can also launch it directly:
@@ -106,7 +104,7 @@ The installer includes the Flutter/Rust libraries, ONNX Runtime, exact detector 
 First launch downloads a CPU-compatible Stockfish beside the installed app and reuses it on later launches. **Update:** close ChessPilot and run the newer installer; your engine, options, download cache and other user files are preserved. **Uninstall:** run an installer again with:
 
 ```sh
-sh ./ChessPilot-VERSION-linux-x64-setup.run -- --uninstall
+sh ./ChessPilot-VERSION-Linux-Setup.run -- --uninstall
 ```
 
 This removes managed application files and the menu entry. Downloaded engines, settings, caches, custom files and ownership metadata remain in the user data folder. No unrelated installation directory is replaced.
@@ -140,10 +138,10 @@ Since 3.1.0, each release provides these APKs; older 3.0.0 downloads contain ARM
 
 | APK suffix | Use |
 | --- | --- |
-| `android-universal.apk` | One larger APK covering ARMv7, ARM64 and x86-64; use when unsure |
-| `android-arm64.apk` | Modern phones with a 64-bit ARM Android system |
-| `android-armv7.apk` | 32-bit ARM Android devices |
-| `android-x86_64.apk` | 64-bit Intel/AMD Android systems and emulators |
+| `Android.apk` | One larger APK covering ARMv7, ARM64 and x86-64; use when unsure |
+| `Android-arm64.apk` | Modern phones with a 64-bit ARM Android system |
+| `Android-armv7.apk` | 32-bit ARM Android devices |
+| `Android-x86_64.apk` | 64-bit Intel/AMD Android systems and emulators |
 
 All require Android 7 / API 24 or newer. Flutter release builds do not support 32-bit x86; an APK from another application does not establish ChessPilot compatibility. A universal APK covers the listed architectures, not every Android version/device.
 

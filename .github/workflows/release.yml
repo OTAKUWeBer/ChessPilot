@@ -77,21 +77,22 @@ jobs:
         env:
           V: ${{ steps.version.outputs.version }}
         run: |
-          mkdir -p out apk-in
+          mkdir -p out apk-in signed
           pick() { # exactly one file with this name, copied to out/ under the release name
             found="$(find dl -type f -name "$1")"
             test "$(printf '%s\n' "$found" | grep -c .)" = 1 || { echo "::error::Expected one $1, found: $found"; exit 1; }
             cp "$found" "$2/${3:-$1}"
           }
-          pick "ChessPilot-$V-windows-x64-setup.exe" out
-          pick "ChessPilot-windows-x64.zip" out "ChessPilot-$V-windows-x64-portable.zip"
-          pick "ChessPilot-$V-macos-universal-experimental.dmg" out
-          pick "ChessPilot-$V-linux-x86_64" out
-          pick "ChessPilot-$V-linux-x86_64.AppImage" out
-          pick "chesspilot_${V}_amd64.deb" out
-          pick "ChessPilot-$V-linux-x64-setup.run" out
+          # Builds keep technical names; releases use short ones: ChessPilot-VERSION-Platform[-Kind].
+          pick "ChessPilot-$V-windows-x64-setup.exe" out "ChessPilot-$V-Windows-Setup.exe"
+          pick "ChessPilot-windows-x64.zip" out "ChessPilot-$V-Windows-Portable.zip"
+          pick "ChessPilot-$V-macos-universal-experimental.dmg" out "ChessPilot-$V-macOS.dmg"
+          pick "ChessPilot-$V-linux-x86_64" out "ChessPilot-$V-Linux-Portable"
+          pick "ChessPilot-$V-linux-x86_64.AppImage" out "ChessPilot-$V-Linux.AppImage"
+          pick "chesspilot_${V}_amd64.deb" out "ChessPilot-$V-Linux.deb"
+          pick "ChessPilot-$V-linux-x64-setup.run" out "ChessPilot-$V-Linux-Setup.run"
           for abi in armv7 arm64 x86_64 universal; do pick "ChessPilot-$V-android-$abi.apk" apk-in; done
-          chmod +x "out/ChessPilot-$V-linux-x86_64"
+          chmod +x "out/ChessPilot-$V-Linux-Portable"
 
       - name: Sign the Android packages with the maintainer key
         env:
@@ -104,15 +105,24 @@ jobs:
           printf '%s' "$KEYSTORE_BASE64" | base64 -d > "$keystore"
           for apk in apk-in/*.apk; do
             apksigner sign --ks "$keystore" --ks-pass env:KEYSTORE_PASSWORD --ks-key-alias "$KEY_ALIAS" \
-              --key-pass env:KEYSTORE_PASSWORD --out "out/$(basename "$apk")" "$apk"
-            cert="$(apksigner verify --print-certs "out/$(basename "$apk")" | sed -nE 's/^Signer #1 certificate SHA-256 digest: //p')"
+              --key-pass env:KEYSTORE_PASSWORD --out "signed/$(basename "$apk")" "$apk"
+            cert="$(apksigner verify --print-certs "signed/$(basename "$apk")" | sed -nE 's/^Signer #1 certificate SHA-256 digest: //p')"
             test "$cert" = "$ANDROID_CERT_SHA256" || { echo "::error::$(basename "$apk") has certificate $cert"; exit 1; }
           done
-          rm -f "$keystore" out/*.idsig
+          rm -f "$keystore" signed/*.idsig
 
       - name: Check the Android packages
         shell: pwsh
-        run: ./tool/test_android_packages.ps1 -Directory out -AndroidSdk $env:ANDROID_HOME
+        run: ./tool/test_android_packages.ps1 -Directory signed -AndroidSdk $env:ANDROID_HOME
+
+      - name: Give the Android packages their release names
+        env:
+          V: ${{ steps.version.outputs.version }}
+        run: |
+          cp "signed/ChessPilot-$V-android-universal.apk" "out/ChessPilot-$V-Android.apk"
+          for abi in arm64 armv7 x86_64; do
+            cp "signed/ChessPilot-$V-android-$abi.apk" "out/ChessPilot-$V-Android-$abi.apk"
+          done
 
       - name: Publish
         env:
@@ -122,6 +132,10 @@ jobs:
           tail -n +2 "docs/releases/$V.md" | sed '1{/^$/d}' > notes.md
           ls -l out
           if gh release view "$TAG" > /dev/null 2>&1; then
+            # Replace the release's files with exactly this set.
+            for old in $(gh release view "$TAG" --json assets --jq '.assets[].name'); do
+              [ -e "out/$old" ] || gh release delete-asset "$TAG" "$old" --yes
+            done
             gh release upload "$TAG" out/* --clobber
             gh release edit "$TAG" --title "$title" --notes-file notes.md --latest
           else
