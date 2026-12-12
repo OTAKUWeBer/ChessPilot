@@ -106,9 +106,27 @@ impl Automation for desktop::macos::MacPointer {
         mode: MoveMode,
         cancelled: &AtomicBool,
     ) -> Result<(), InputError> {
+        let first =
+            desktop::input::PixelPoint::try_from(start).map_err(InputError::NotDispatched)?;
+        self.focus_window_at(first, cancelled).map_err(|e| {
+            if cancelled.load(Ordering::Acquire) {
+                InputError::Cancelled { dispatched: false }
+            } else {
+                InputError::NotDispatched(e)
+            }
+        })?;
         desktop::input::mac_move(self, start, end, mode, cancelled)
     }
     fn tap(&mut self, point: Point, cancelled: &AtomicBool) -> Result<(), InputError> {
+        let target =
+            desktop::input::PixelPoint::try_from(point).map_err(InputError::NotDispatched)?;
+        self.focus_window_at(target, cancelled).map_err(|e| {
+            if cancelled.load(Ordering::Acquire) {
+                InputError::Cancelled { dispatched: false }
+            } else {
+                InputError::NotDispatched(e)
+            }
+        })?;
         desktop::input::mac_tap(self, point, cancelled)
     }
 }
