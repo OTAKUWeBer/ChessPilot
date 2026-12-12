@@ -33,6 +33,8 @@ The `Desktop (macOS, experimental)` CI job builds the universal app, runs the na
 
 On a real Mac, also check that the ChessPilot window stays above the browser after it clicks the board, on every desktop and over a full-screen browser.
 
+The probe step also opens a plain AppKit window (`tool/macos_click_target.swift`) and checks that ChessPilot's real drag and click gestures reach it: three presses, three releases and at least one drag event. The first Mac user report showed moves sent but never received: the pointer was warped, and macOS ignores mouse input for about 0.25 s after a warp. Input now moves the pointer with posted events at a human pace, and Play and Auto first hand focus back to the board's app.
+
 ## Windows and desktop packaging
 
 ### Isolated packaging check

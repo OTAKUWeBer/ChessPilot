@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'dart:ui' show AppExitResponse;
+import 'dart:io' show Platform;
 import 'pilot_controller.dart';
 import 'diagnostics.dart';
 import 'desktop_platform.dart';
@@ -102,6 +103,7 @@ class _PilotControlsState extends State<PilotControls> {
           );
         }
       }
+      if (Platform.isMacOS) await DesktopPlatform.focusBoard();
       if (mounted && canPlay && generation == controller.state!['generation']) {
         controller.command('play', {'return_target': ?target});
       }
@@ -130,10 +132,12 @@ class _PilotControlsState extends State<PilotControls> {
   bool get autoMode => controller.state!['auto_mode'] == true;
   bool get canStartAuto =>
       canPlay && controller.state!['auto_available'] == true;
-  void toggleAuto() {
-    if (autoMode || canStartAuto) {
-      controller.command('set_auto', {'enabled': !autoMode});
-    }
+  void toggleAuto() => setAuto(!autoMode);
+  Future<void> setAuto(bool enabled) async {
+    if (enabled ? !canStartAuto : !autoMode) return;
+    if (enabled && Platform.isMacOS) await DesktopPlatform.focusBoard();
+    if (!mounted) return;
+    controller.command('set_auto', {'enabled': enabled});
   }
 
   void selectColor(String value) =>
@@ -950,10 +954,7 @@ class _PilotControlsState extends State<PilotControls> {
                 child: _checkbox(
                   'Auto Next Moves',
                   autoMode,
-                  autoMode || canStartAuto
-                      ? (value) =>
-                            controller.command('set_auto', {'enabled': value})
-                      : null,
+                  autoMode || canStartAuto ? (value) => setAuto(value) : null,
                 ),
               ),
             const SizedBox(height: 8),

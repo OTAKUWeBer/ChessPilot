@@ -323,11 +323,89 @@ pub fn windows_move(
     })();
     // Cleanup failure is more serious than the original error: a button may remain held.
     gesture.release()?;
-    log::debug!(target:"input", "Windows {mode:?} gesture completed in {:?}: {}", started.elapsed(),
+    log::debug!(target:"input", "{mode:?} gesture completed in {:?}: {}", started.elapsed(),
         if result.is_ok() { "delivered" } else { "stopped or failed" });
     result
 }
 
+/// macOS: the same press/move/release steps at a human pace. Browsers on macOS drop
+/// presses that arrive too quickly after the pointer reaches a square.
+pub fn mac_move(
+    pointer: &mut impl Pointer,
+    start: Point,
+    end: Point,
+    mode: MoveMode,
+    cancelled: &AtomicBool,
+) -> Result<(), InputError> {
+    let started = std::time::Instant::now();
+    let first = PixelPoint::try_from(start).map_err(InputError::NotDispatched)?;
+    let last = PixelPoint::try_from(end).map_err(InputError::NotDispatched)?;
+    let middle = PixelPoint::try_from(Point {
+        x: (start.x + end.x) / 2.0,
+        y: (start.y + end.y) / 2.0,
+    })
+    .map_err(InputError::NotDispatched)?;
+    let mut gesture = Gesture {
+        pointer,
+        cancelled,
+        held: false,
+        dispatched: false,
+    };
+    let result = (|| {
+        gesture.move_to(first)?;
+        gesture.wait(50)?;
+        gesture.button(true)?;
+        match mode {
+            MoveMode::Drag => {
+                gesture.wait(80)?;
+                gesture.move_to(middle)?;
+                gesture.wait(40)?;
+                gesture.move_to(last)?;
+                gesture.wait(80)?;
+                gesture.button(false)?;
+            }
+            MoveMode::Click => {
+                gesture.wait(60)?;
+                gesture.button(false)?;
+                gesture.wait(120)?;
+                gesture.move_to(last)?;
+                gesture.wait(50)?;
+                gesture.button(true)?;
+                gesture.wait(60)?;
+                gesture.button(false)?;
+            }
+        }
+        gesture.wait(50)?;
+        gesture.check()
+    })();
+    gesture.release()?;
+    log::debug!(target:"input", "macOS {mode:?} gesture completed in {:?}: {}", started.elapsed(),
+        if result.is_ok() { "delivered" } else { "stopped or failed" });
+    result
+}
+pub fn mac_tap(
+    pointer: &mut impl Pointer,
+    point: Point,
+    cancelled: &AtomicBool,
+) -> Result<(), InputError> {
+    let point = PixelPoint::try_from(point).map_err(InputError::NotDispatched)?;
+    let mut gesture = Gesture {
+        pointer,
+        cancelled,
+        held: false,
+        dispatched: false,
+    };
+    let result = (|| {
+        gesture.move_to(point)?;
+        gesture.wait(50)?;
+        gesture.button(true)?;
+        gesture.wait(60)?;
+        gesture.button(false)?;
+        gesture.check()
+    })();
+    gesture.release()?;
+    result
+}
 pub fn windows_tap(
     pointer: &mut impl Pointer,
     point: Point,

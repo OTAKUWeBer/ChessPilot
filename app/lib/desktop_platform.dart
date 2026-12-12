@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/services.dart';
 
 class DesktopPlatform {
@@ -10,6 +12,21 @@ class DesktopPlatform {
       });
     } on MissingPluginException {
       // Non-desktop frontends keep their normal screen size.
+    }
+  }
+
+  /// macOS: hands focus back to the app showing the board before ChessPilot clicks it.
+  static Future<void> focusBoard() async {
+    try {
+      await channel
+          .invokeMethod<bool>('focusBoard')
+          .timeout(const Duration(milliseconds: 800));
+    } on MissingPluginException {
+      // Only macOS needs this.
+    } on PlatformException {
+      // Not fatal: the click may still activate the browser.
+    } on TimeoutException {
+      // Same as above.
     }
   }
 
