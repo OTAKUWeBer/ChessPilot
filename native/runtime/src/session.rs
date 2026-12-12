@@ -48,6 +48,8 @@ struct State {
     analysis: Option<Analysis>,
     error: Option<String>,
     auto_mode: bool,
+    /// Find the player's color from the board on the next Play or Auto.
+    auto_color: bool,
     history_valid: bool,
     input_in_flight: bool,
     confirmed_source: Option<CaptureBounds>,
@@ -72,6 +74,7 @@ impl Default for State {
             analysis: None,
             error: None,
             auto_mode: false,
+            auto_color: false,
             history_valid: false,
             input_in_flight: false,
             confirmed_source: None,
@@ -228,11 +231,11 @@ impl Session {
         json!({"depth":s.settings.depth,"delay":s.settings.screenshot_delay,
             "mode":if s.settings.move_mode==MoveMode::Drag {"drag"} else {"click"},
             "kingside":s.settings.kingside,"queenside":s.settings.queenside,
-            "color":s.game.color_indicator.map(Color::fen),"busy":s.busy,"operation":s.operation,"status":s.status,
+            "color":s.game.color_indicator.map(Color::fen),"auto_color":s.auto_color,"busy":s.busy,"operation":s.operation,"status":s.status,
             "game_result":s.game_result,
             "engine_ready":s.engine_ready,"capture_ready":s.capture_ready,"automation_ready":s.capture_ready && crate::desktop::SUPPORTED,
             "confirmed_fen":if s.game.last_fen.is_empty(){None}else{Some(&s.game.last_fen)},
-            "auto_mode":s.auto_mode,"auto_available":s.game_result.is_none() && s.engine_ready && s.capture_ready && s.game.color_indicator.is_some(),
+            "auto_mode":s.auto_mode,"auto_available":s.game_result.is_none() && s.engine_ready && s.capture_ready && (s.game.color_indicator.is_some() || s.auto_color),
             "generation":self.generation.load(Ordering::Acquire),"error":s.error,
             "download":s.download,
             "engine":if s.human {"maia"} else {"stockfish"},"rating":s.rating,
@@ -261,6 +264,7 @@ impl Session {
         }
         let mut settings = s.settings.clone();
         let mut color = s.game.color_indicator;
+        let mut auto_color = s.auto_color;
         let mut human = s.human;
         let mut rating = s.rating;
         if let Some(value) = args.get("engine") {
@@ -307,15 +311,18 @@ impl Session {
             settings.queenside = value.as_bool().ok_or("Expected queenside boolean")?;
         }
         if let Some(value) = args.get("color") {
-            color = if value.is_null() {
+            // "auto" also starts over, so New game finds the color again.
+            auto_color = value.as_str() == Some("auto");
+            color = if value.is_null() || auto_color {
                 None
             } else {
                 Some(Color::parse(
-                    value.as_str().ok_or("Expected color w or b")?,
+                    value.as_str().ok_or("Expected color w, b or auto")?,
                 )?)
             };
         }
         if color != s.game.color_indicator
+            || auto_color != s.auto_color
             || settings != s.settings
             || human != s.human
             || rating != s.rating
@@ -348,12 +355,14 @@ impl Session {
         self.unload_unused_maia(&mut s);
         s.error = None;
         s.game.color_indicator = color;
+        s.auto_color = auto_color;
         sync_castling(&mut s);
         s.game.move_mode = s.settings.move_mode;
         if !s.busy {
             s.status = match color {
                 Some(Color::White) => "Playing as White",
                 Some(Color::Black) => "Playing as Black",
+                None if auto_color => "Your color is found from the board when you press Play",
                 None => "Choose your color",
             }
             .into();
@@ -770,7 +779,7 @@ impl Session {
                 if state.game_result.is_some() {
                     return Err("This game is over. Choose New game to play again".into());
                 }
-                if state.game.color_indicator.is_none() {
+                if state.game.color_indicator.is_none() && !state.auto_color {
                     return Err("Choose your color first".into());
                 }
                 if state.human && !state.human_ready {
@@ -792,17 +801,15 @@ impl Session {
                             ),
                         };
                     use crate::controller::{self, Automation, Perception};
-                    let (settings, color, position, human, rating) = {
+                    let (settings, color, auto_color, position, human, rating) = {
                         let state = lock(&session.state);
                         if session.generation.load(Ordering::Acquire) != id {
                             return Ok(());
                         }
                         (
                             state.settings.clone(),
-                            state
-                                .game
-                                .color_indicator
-                                .ok_or("Choose your color first")?,
+                            state.game.color_indicator,
+                            state.auto_color,
                             known_position(&state),
                             state.human,
                             state.rating,
@@ -813,6 +820,17 @@ impl Session {
                     let mut source = Perception {
                         capture,
                         reader: vision.as_mut().ok_or("Board detector is unavailable")?,
+                    };
+                    // With Auto, every run looks again: a new game may have started
+                    // without New game, with the player on the other side.
+                    let (color, position) = match (color, auto_color) {
+                        (Some(color), false) => (color, position),
+                        (None, false) => return Err("Choose your color first".into()),
+                        (current, true) => match session.find_color(id, &mut source, current)? {
+                            Some(found) if Some(found) == current => (found, position),
+                            Some(found) => (found, None),
+                            None => return Ok(()),
+                        },
                     };
                     let mut engine = lock(&session.engine);
                     let mut progress_error = None;
@@ -903,6 +921,65 @@ impl Session {
                 },
             )
         }
+    }
+    #[cfg(any(
+        windows,
+        target_os = "linux",
+        target_os = "macos",
+        target_os = "android"
+    ))]
+    /// Reads the board once and takes the side at the bottom as the player's color.
+    /// `None` when this run was replaced meanwhile.
+    /// An unclear board keeps a color already found; with none yet, it asks.
+    fn find_color(
+        &self,
+        id: u64,
+        source: &mut impl crate::controller::BoardSource,
+        current: Option<Color>,
+    ) -> Result<Option<Color>, String> {
+        let raw = source.raw(&self.cancelled)?;
+        let color = match (
+            chesspilot_core::detection::bottom_color(&raw.boxes)?,
+            current,
+        ) {
+            (Some(found), _) => found,
+            (None, Some(current)) => return Ok(Some(current)),
+            (None, None) => {
+                return Err(
+                    "Couldn't tell your color from the board. Choose White or Black instead".into(),
+                )
+            }
+        };
+        if Some(color) == current {
+            return Ok(Some(color));
+        }
+        let mut state = lock(&self.state);
+        if self.generation.load(Ordering::Acquire) != id {
+            return Ok(None);
+        }
+        if current.is_some() {
+            // The board turned around: a new game, so forget the old one.
+            log::info!(target:"game", "The board now shows the other side; starting a new game");
+            state.game_result = None;
+            state.game.last_fen.clear();
+            state.game.last_fen_by_color = [None, None];
+            state.game.geometry = None;
+            state.history_valid = false;
+            state.confirmed_source = None;
+            state.analysis = None;
+        }
+        state.game.color_indicator = Some(color);
+        sync_castling(&mut state);
+        state.status = format!(
+            "Playing as {} (found from the board)",
+            if color == Color::White {
+                "White"
+            } else {
+                "Black"
+            }
+        );
+        log::info!(target:"game", "Detected color {} from the board", color.fen());
+        Ok(Some(color))
     }
     pub fn analyze(self: &Arc<Self>, fen: String) -> Result<(), String> {
         if !lock(&self.state).engine_ready {
@@ -1154,6 +1231,33 @@ mod tests {
         assert_eq!(session.snapshot()["confirmed_fen"], Value::Null);
         session.configure(&json!({"color":null})).unwrap();
         assert_eq!(session.snapshot()["auto_available"], false);
+    }
+    #[test]
+    fn auto_color_waits_for_the_board_and_starts_over_on_new_game() {
+        let session = Session::default();
+        {
+            let mut state = lock(&session.state);
+            state.engine_ready = true;
+            state.capture_ready = true;
+        }
+        session.configure(&json!({"color":"auto"})).unwrap();
+        let snapshot = session.snapshot();
+        assert_eq!(snapshot["auto_color"], true);
+        assert_eq!(snapshot["color"], Value::Null);
+        assert_eq!(snapshot["auto_available"], true);
+        // A detected color is kept until New game, which asks the board again.
+        lock(&session.state).game.color_indicator = Some(Color::Black);
+        lock(&session.state).game.last_fen = "8/8/8/8/8/8/8/k6K b - - 0 1".into();
+        session.configure(&json!({"color":"auto"})).unwrap();
+        let snapshot = session.snapshot();
+        assert_eq!(snapshot["color"], Value::Null);
+        assert_eq!(snapshot["confirmed_fen"], Value::Null);
+        assert_eq!(snapshot["auto_color"], true);
+        session.configure(&json!({"color":"w"})).unwrap();
+        assert_eq!(session.snapshot()["auto_color"], false);
+        session.configure(&json!({"color":null})).unwrap();
+        assert_eq!(session.snapshot()["auto_available"], false);
+        assert!(session.configure(&json!({"color":"x"})).is_err());
     }
     #[test]
     fn capture_loss_stops_work_and_invalidates_auto_history() {

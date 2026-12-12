@@ -152,10 +152,11 @@ class _PilotControlsState extends State<PilotControls> {
     }
   }
 
+  /// White, Black, Auto (found from the board on Play) or null before choosing.
   String? get color => switch (controller.state?['color']) {
     'w' => 'White',
     'b' => 'Black',
-    _ => null,
+    _ => controller.state?['auto_color'] == true ? 'Auto' : null,
   };
   String get mode => controller.state!['mode'] as String;
   int get depth => controller.state!['depth'] as int;
@@ -180,11 +181,23 @@ class _PilotControlsState extends State<PilotControls> {
     controller.command('set_auto', {'enabled': enabled});
   }
 
-  void selectColor(String value) =>
-      controller.configure({'color': value == 'White' ? 'w' : 'b'});
+  void selectColor(String value) => controller.configure({
+    'color': switch (value) {
+      'White' => 'w',
+      'Black' => 'b',
+      _ => 'auto',
+    },
+  });
   void changeColor() {
     controller.command('stop');
     controller.configure({'color': null});
+  }
+
+  /// With Auto, a new game finds the color again instead of going back to the picker.
+  void newGame() {
+    if (controller.state?['auto_color'] != true) return changeColor();
+    controller.command('stop');
+    controller.configure({'color': 'auto'});
   }
 
   void refresh() {
@@ -884,7 +897,7 @@ class _PilotControlsState extends State<PilotControls> {
                       child: const Text('Details'),
                     )
                   : OutlinedButton(
-                      onPressed: changeColor,
+                      onPressed: newGame,
                       child: const Text('New game'),
                     ),
             ),
@@ -910,16 +923,27 @@ class _PilotControlsState extends State<PilotControls> {
             Row(
               children: [
                 Expanded(
-                  child: FilledButton(
-                    onPressed: () => selectColor('White'),
-                    child: const Text('White'),
+                  child: Tooltip(
+                    message:
+                        'Find your color from the board when you press Play',
+                    child: FilledButton(
+                      onPressed: () => selectColor('Auto'),
+                      child: const FittedBox(child: Text('Auto')),
+                    ),
                   ),
                 ),
-                const SizedBox(width: 10),
+                const SizedBox(width: 8),
                 Expanded(
-                  child: FilledButton(
+                  child: FilledButton.tonal(
+                    onPressed: () => selectColor('White'),
+                    child: const FittedBox(child: Text('White')),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: FilledButton.tonal(
                     onPressed: () => selectColor('Black'),
-                    child: const Text('Black'),
+                    child: const FittedBox(child: Text('Black')),
                   ),
                 ),
               ],
@@ -1056,7 +1080,9 @@ class _PilotControlsState extends State<PilotControls> {
                   const SingleActivator(LogicalKeyboardKey.keyP): () {
                     play();
                   },
-                  const SingleActivator(LogicalKeyboardKey.keyA): toggleAuto,
+                  // Before a color is chosen A picks Auto color; after, it toggles Auto play.
+                  const SingleActivator(LogicalKeyboardKey.keyA): () =>
+                      color == null ? selectColor('Auto') : toggleAuto(),
                   const SingleActivator(LogicalKeyboardKey.keyD): () {
                     if (color == null) controller.configure({'mode': 'drag'});
                   },
