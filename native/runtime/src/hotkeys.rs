@@ -14,8 +14,11 @@ use std::sync::{
 
 /// The order used for the bit of each shortcut and for the keys P, A and S below.
 pub const NAMES: [&str; 3] = ["play", "auto", "stop"];
-#[cfg(any(windows, target_os = "linux", target_os = "macos"))]
+#[cfg(any(windows, target_os = "linux"))]
 const LABELS: [&str; 3] = ["Alt+Shift+P", "Alt+Shift+A", "Alt+Shift+S"];
+// A Mac calls the same key Option.
+#[cfg(target_os = "macos")]
+const LABELS: [&str; 3] = ["Option+Shift+P", "Option+Shift+A", "Option+Shift+S"];
 
 static PENDING: AtomicU8 = AtomicU8::new(0);
 static STARTED: Mutex<bool> = Mutex::new(false);
