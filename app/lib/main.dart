@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'dart:ui' show AppExitResponse;
-import 'dart:io' show Platform;
+import 'dart:async';
+import 'dart:io' show Platform, ProcessSignal;
 import 'pilot_controller.dart';
 import 'diagnostics.dart';
 import 'desktop_platform.dart';
@@ -128,14 +129,19 @@ class _PilotControlsState extends State<PilotControls> {
     ),
   );
 
-  Future<void> play() async {
+  /// [returnPointer] puts the mouse back on the Play button after the move; a global shortcut
+  /// leaves it on the board, where the player is.
+  Future<void> play({bool returnPointer = true}) async {
     if (!canPlay || requestingPlay) return;
     requestingPlay = true;
     final generation = controller.state!['generation'];
     Map<String, dynamic>? target;
     try {
       final box = playKey.currentContext?.findRenderObject();
-      if (!controller.isAndroid && box is RenderBox && box.hasSize) {
+      if (returnPointer &&
+          !controller.isAndroid &&
+          box is RenderBox &&
+          box.hasSize) {
         try {
           target = await DesktopPlatform.returnTarget(
             box.localToGlobal(box.size.center(Offset.zero)),
@@ -180,6 +186,8 @@ class _PilotControlsState extends State<PilotControls> {
   bool get autoMode => controller.state!['auto_mode'] == true;
   bool get canStartAuto =>
       canPlay && controller.state!['auto_available'] == true;
+  Timer? hotkeys;
+  List<StreamSubscription<ProcessSignal>> signals = const [];
   void toggleAuto() => setAuto(!autoMode);
   Future<void> setAuto(bool enabled) async {
     if (enabled ? !canStartAuto : !autoMode) return;
@@ -263,6 +271,40 @@ class _PilotControlsState extends State<PilotControls> {
         }
       });
     }
+    // Tests never take keys away from the machine they run on.
+    if (!controller.isAndroid &&
+        !Platform.environment.containsKey('FLUTTER_TEST')) {
+      // Alt+Shift+P / A / S work while another window has the keyboard (native/runtime hotkeys.rs).
+      hotkeys = Timer.periodic(const Duration(milliseconds: 100), (_) {
+        if (!mounted || controller.state == null) return;
+        // Stop always works. Play and Auto wait while a dialog is open (an update, the logs),
+        // as the single keys do.
+        final open = ModalRoute.of(context)?.isCurrent ?? true;
+        for (final key in controller.takeHotkeys()) {
+          switch (key) {
+            case 'play':
+              if (open) play(returnPointer: false);
+            case 'auto':
+              if (open || autoMode) toggleAuto();
+            case 'stop':
+              controller.command('stop');
+          }
+        }
+      });
+      // Wayland hides other windows' keys from apps, so a compositor key binding sends these.
+      if (Platform.isLinux) {
+        signals = [
+          ProcessSignal.sigusr1.watch().listen((_) {
+            if (mounted && controller.state != null) {
+              play(returnPointer: false);
+            }
+          }),
+          ProcessSignal.sigusr2.watch().listen((_) {
+            if (mounted && controller.state != null) toggleAuto();
+          }),
+        ];
+      }
+    }
     lifecycle = AppLifecycleListener(
       onExitRequested: () async {
         if (controller.isAndroid) return AppExitResponse.exit;
@@ -288,6 +330,10 @@ class _PilotControlsState extends State<PilotControls> {
 
   @override
   void dispose() {
+    hotkeys?.cancel();
+    for (final signal in signals) {
+      signal.cancel();
+    }
     lifecycle.dispose();
     controller.removeListener(refresh);
     if (widget.controller == null) controller.dispose();
@@ -372,7 +418,7 @@ class _PilotControlsState extends State<PilotControls> {
                 content: Text(
                   controller.isAndroid
                       ? 'Choose your color (Auto finds it from the board), enable touch control, then share your entire display.\n\nSwitch to the board and tap the floating bubble for Play, Auto and Stop. The small W / B / Auto button in the panel switches your color between moves. Drag the bubble or panel header to move it away from the board.\n\nStart Play or Auto on your turn. Tap Stop to pause; opening this dashboard also pauses moves.'
-                      : 'Color screen\nF — find my color from the board (Auto)\nW / B — White / Black\nD / C — drag / click moves\n↑ / ↓ — screenshot delay\n\nWhile playing\nP — play next move\nA — Auto play on / off (start on your turn)\nK / Q — kingside / queenside castling\nEsc — stop and go back to the color screen\n\nAnywhere\n← / → — depth (Stockfish) or rating (Maia)',
+                      : 'Color screen\nF — find my color from the board (Auto)\nW / B — White / Black\nD / C — drag / click moves\n↑ / ↓ — screenshot delay\n\nWhile playing\nP — play next move\nA — Auto play on / off (start on your turn)\nK / Q — kingside / queenside castling\nEsc — stop and go back to the color screen\n\nAnywhere\n← / → — depth (Stockfish) or rating (Maia)\n\nWithout clicking ChessPilot first\n${Platform.isMacOS ? '⌥⇧P / ⌥⇧A / ⌥⇧S' : 'Alt+Shift+P / A / S'} — play next move / Auto on or off / stop${controller.hotkeyProblem == null ? '' : '\n\n${controller.hotkeyProblem}'}',
                 ),
                 actions: [
                   TextButton(

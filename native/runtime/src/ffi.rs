@@ -70,6 +70,7 @@ pub fn request(value: Value) -> Result<Value, String> {
             crate::diagnostics::open_release_page(url)?;
             return Ok(json!({"opened":true}));
         }
+        "hotkeys" => return Ok(crate::hotkeys::take()),
         "open_log_folder" => {
             crate::diagnostics::open_folder()?;
             return Ok(json!({"opened":true}));

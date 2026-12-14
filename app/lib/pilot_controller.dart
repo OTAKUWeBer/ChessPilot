@@ -363,6 +363,24 @@ class PilotController extends ChangeNotifier {
     );
   }
 
+  /// Why a global shortcut is unavailable on this computer, or null when all three work.
+  String? hotkeyProblem;
+
+  /// The global shortcuts (play, auto, stop) pressed since the last call. Desktop only; the
+  /// first call starts the native listener.
+  List<String> takeHotkeys() {
+    if (_disposed || isAndroid || _client == null || _closing != null) {
+      return const [];
+    }
+    try {
+      final result = _client!.request({'command': 'hotkeys'});
+      hotkeyProblem = result['error'] as String?;
+      return (result['keys'] as List).cast<String>();
+    } catch (_) {
+      return const [];
+    }
+  }
+
   void command(String name, [Map<String, dynamic> values = const {}]) {
     if (_disposed || _session == null || _closing != null) return;
     if (name == 'initialize' || name == 'initialize_engine') {

@@ -5,7 +5,7 @@
 From the repository root, with the pinned Dart/Flutter SDK installed:
 
 ```sh
-dart tool/version.dart 3.3.3+10
+dart tool/version.dart 3.4.0+11
 dart tool/version.dart --check
 ```
 
@@ -24,8 +24,8 @@ The README CodeFactor badge explicitly targets `main`. In CodeFactor repository 
 3. Tag that commit and push the tag:
 
 ```sh
-git tag v3.3.3
-git push origin v3.3.3
+git tag v3.4.0
+git push origin v3.4.0
 ```
 
 The **Publish release** workflow then reuses the packages from that main build (later docs-only commits are fine), gives them their release names, re-signs the Android APKs with the maintainer key, checks the certificate and every APK, and publishes the release with the notes as the latest. To retry, run it from the Actions tab with the tag. It needs three repository secrets: `ANDROID_KEYSTORE_BASE64` (the keystore, base64-encoded), `ANDROID_KEYSTORE_PASSWORD` and `ANDROID_KEY_ALIAS`. The expected certificate digest is in the workflow; change it only for a planned key migration.

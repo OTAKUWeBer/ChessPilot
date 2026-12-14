@@ -79,7 +79,11 @@ Not supported yet: iOS, and GNOME/KDE Wayland (portal) automation. See [platform
 
 The same bundled [detection model](assets/models/chess_detection.onnx.sha256) is used on every platform. Stockfish runs on the CPU; GPU acceleration is not enabled.
 
-## What's new in 3.3
+## What's new in 3.4
+
+- **Shortcuts from any window:** <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>P</kbd> plays the next move, <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>A</kbd> turns Auto on or off and <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>S</kbd> stops, without clicking ChessPilot first. See [Desktop shortcuts](#desktop-shortcuts).
+
+From 3.3:
 
 - **In-app updates:** ChessPilot tells you when a new version is out. On Windows, macOS and Linux it downloads, checks and installs it for you; on Android it opens the download in your browser. See [Updating](docs/INSTALLING.md#updating).
 - **Auto color:** choose **Auto** and ChessPilot finds your color from the board when you press Play, which helps in online games where you don't know your side in advance.
@@ -90,7 +94,7 @@ The same bundled [detection model](assets/models/chess_detection.onnx.sha256) is
 - **3.3.2:** Auto keeps going through one-off misreads, and the Mac app is no longer experimental.
 - **3.3.3:** Windows portable updates install from the app, and the update pop-up fits every screen. Portable users on 3.3.0 to 3.3.2 need to download 3.3.3 once by hand.
 
-3.2 added Maia, a human-like engine with a rating slider, and the Mac app. See the [3.3.3 release notes](docs/releases/3.3.3.md) for download choices, upgrades and limitations.
+3.2 added Maia, a human-like engine with a rating slider, and the Mac app. See the [3.4.0 release notes](docs/releases/3.4.0.md) for download choices, upgrades and limitations.
 
 ## Demo
 
@@ -145,6 +149,16 @@ A screenshot cannot show earlier castling or en-passant history, so start on you
 | <kbd>↑</kbd> / <kbd>↓</kbd> | Screenshot delay | <kbd>Esc</kbd> | Stop and go back to the color screen |
 
 <kbd>←</kbd> / <kbd>→</kbd> work anywhere: depth with Stockfish, rating with Maia.
+
+The keys above need the ChessPilot window to have focus. These three work from any window, so you can stay on the board:
+
+| | |
+| :-: | --- |
+| <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>P</kbd> | Play next move |
+| <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>A</kbd> | Auto play on / off |
+| <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>S</kbd> | Stop |
+
+On macOS, <kbd>Alt</kbd> is <kbd>⌥ Option</kbd>. On Linux with Wayland, apps cannot see keys pressed in other windows, so bind keys in your compositor to `pkill -USR1 -x chesspilot` (play next move) and `pkill -USR2 -x chesspilot` (Auto on / off).
 
 Phone controls do not show desktop shortcuts.
 

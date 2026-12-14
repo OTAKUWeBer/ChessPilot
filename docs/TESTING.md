@@ -27,6 +27,10 @@ They compare the converted model with reference predictions and play Human mode 
 
 Desktop CI runs all of these on Windows, Linux and macOS. Maia has not yet been checked on a physical Android phone.
 
+## Global shortcuts
+
+Alt+Shift+P / A / S (`native/runtime/src/hotkeys.rs`) reach ChessPilot while another window has focus. A unit test covers how presses are queued and reported. The listeners themselves need a real desktop session. On Windows 11, a 3.4.0 release build had all three shortcuts used in a real game with the browser focused, and Windows refused the same three combinations to a second program while ChessPilot was open. Not yet checked on a physical machine: the X11 key grab, macOS Carbon hot keys, and the `SIGUSR1` / `SIGUSR2` bindings for Wayland. On each system, check that every shortcut works with the browser focused, that a held key acts once, that a move leaves the pointer on the board, and that the Shortcuts dialog names a key another program already owns.
+
 ## macOS
 
 The `Desktop (macOS)` CI job builds the universal app, runs the native and Flutter tests, real ONNX inference, Human mode and the Stockfish download, and then probes the runner's real display: the 3.2.0 build captured 1024×768 pixels at scale 1 and moved the pointer to the requested pixels. Click, Drag and Auto use the same tested input sequencing as Windows and Linux. On 12 December 2026, 3.3.1 played real games on an Apple Silicon Mac: every click and drag move was delivered and confirmed on the board, in manual Play and Auto. Multi-display setups have not been confirmed; only the main display is read. Run the probe on a real Mac with the command in [BUILDING.md](BUILDING.md#macos).

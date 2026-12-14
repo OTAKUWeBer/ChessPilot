@@ -62,10 +62,10 @@ flutter devices
 
 Resolve the Windows/Visual Studio issues reported by `flutter doctor` before building. `flutter devices` should list Windows.
 
-On the project's current workstation, Build Tools is installed on X:. If CMake is not on PATH, this session-only command makes the installed copy available:
+The 3.4.0 build used Visual Studio Community 2026 (18.13) with only the **Desktop development with C++** workload. If CMake is not on PATH, this session-only command makes Visual Studio's copy available:
 
 ```powershell
-$env:PATH = 'X:\BuildTools\VisualStudio\Common7\IDE\CommonExtensions\Microsoft\CMake\CMake\bin;' + $env:PATH
+$env:PATH = 'C:\Program Files\Microsoft Visual Studio\18\Community\Common7\IDE\CommonExtensions\Microsoft\CMake\CMake\bin;' + $env:PATH
 ```
 
 On another machine, use that machine's actual CMake path.

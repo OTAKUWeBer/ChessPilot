@@ -6,6 +6,7 @@ pub mod desktop;
 pub mod diagnostics;
 pub mod engine;
 pub mod ffi;
+pub mod hotkeys;
 pub mod human;
 pub mod installer;
 pub mod maia;
