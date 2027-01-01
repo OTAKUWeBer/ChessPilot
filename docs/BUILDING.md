@@ -62,7 +62,7 @@ flutter devices
 
 Resolve the Windows/Visual Studio issues reported by `flutter doctor` before building. `flutter devices` should list Windows.
 
-The 3.4.0 build used Visual Studio Community 2026 (18.13) with only the **Desktop development with C++** workload. If CMake is not on PATH, this session-only command makes Visual Studio's copy available:
+The 3.4.1 build used Visual Studio Community 2026 (18.13) with only the **Desktop development with C++** workload. If CMake is not on PATH, this session-only command makes Visual Studio's copy available:
 
 ```powershell
 $env:PATH = 'C:\Program Files\Microsoft Visual Studio\18\Community\Common7\IDE\CommonExtensions\Microsoft\CMake\CMake\bin;' + $env:PATH

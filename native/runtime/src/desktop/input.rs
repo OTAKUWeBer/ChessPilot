@@ -68,6 +68,14 @@ pub struct PixelPoint {
     pub x: i32,
     pub y: i32,
 }
+impl From<PixelPoint> for Point {
+    fn from(value: PixelPoint) -> Self {
+        Point {
+            x: f64::from(value.x),
+            y: f64::from(value.y),
+        }
+    }
+}
 impl TryFrom<Point> for PixelPoint {
     type Error = String;
     fn try_from(value: Point) -> Result<Self, String> {
@@ -91,6 +99,15 @@ impl TryFrom<Point> for PixelPoint {
 pub trait Pointer {
     fn move_to(&mut self, point: PixelPoint) -> Result<(), String>;
     fn left_button(&mut self, down: bool) -> Result<(), String>;
+    /// Whether the pointer is still where this gesture put it (someone may have moved
+    /// the mouse during a pause). Adapters that cannot read the pointer accept.
+    fn still_at(&mut self, _point: PixelPoint) -> Result<bool, String> {
+        Ok(true)
+    }
+    /// Where the pointer is now, if the adapter can read it.
+    fn position(&mut self) -> Option<PixelPoint> {
+        None
+    }
     fn sequence_complete(&mut self) -> Result<(), String> {
         Ok(())
     }
@@ -127,6 +144,42 @@ impl<P: Pointer> Gesture<'_, P> {
     fn move_to(&mut self, point: PixelPoint) -> Result<(), InputError> {
         self.check()?;
         self.pointer.move_to(point).map_err(|e| self.failure(e))
+    }
+    /// Glide from wherever the pointer is onto `target`, as a hand would. Roblox takes a
+    /// click only on a square the pointer has travelled onto: after a jump it dropped
+    /// most clicks (issue #25). Points on the way are best effort (one between two
+    /// monitors may be clipped); only the arrival is checked.
+    fn approach(&mut self, target: PixelPoint) -> Result<(), InputError> {
+        if let Some(from) = self.pointer.position().filter(|from| *from != target) {
+            let path =
+                windows_glide_path(from.into(), target.into()).map_err(|e| self.failure(e))?;
+            for &point in &path[..path.len() - 1] {
+                self.check()?;
+                let _ = self.pointer.move_to(point);
+                self.wait(WINDOWS_GLIDE_STEP_MS)?;
+            }
+        }
+        self.move_to(target)
+    }
+    /// Press only if the pointer has not been moved off `point` during a pause.
+    fn press_at(&mut self, point: PixelPoint) -> Result<(), InputError> {
+        self.check()?;
+        match self.pointer.still_at(point) {
+            Ok(true) => self.button(true),
+            Ok(false) => Err(self.failure(
+                "The mouse was moved during the move, so ChessPilot did not click".into(),
+            )),
+            Err(error) => Err(self.failure(error)),
+        }
+    }
+    /// Put the pointer back on `point` if it was moved, so a drag drops where intended.
+    fn return_to(&mut self, point: PixelPoint) -> Result<(), InputError> {
+        self.check()?;
+        match self.pointer.still_at(point) {
+            Ok(true) => Ok(()),
+            Ok(false) => self.move_to(point),
+            Err(error) => Err(self.failure(error)),
+        }
     }
     fn button(&mut self, down: bool) -> Result<(), InputError> {
         self.check()?;
@@ -277,6 +330,8 @@ impl<P: Pointer> Drop for Gesture<'_, P> {
         let _ = self.release();
     }
 }
+/// Windows: press the moment the pointer lands and keep moves short. Browsers and most
+/// apps take this at full speed; Roblox does not, see [`windows_glide_move`].
 pub fn windows_move(
     pointer: &mut impl Pointer,
     start: Point,
@@ -326,6 +381,130 @@ pub fn windows_move(
     log::debug!(target:"input", "{mode:?} gesture completed in {:?}: {}", started.elapsed(),
         if result.is_ok() { "delivered" } else { "stopped or failed" });
     result
+}
+
+pub fn windows_tap(
+    pointer: &mut impl Pointer,
+    point: Point,
+    cancelled: &AtomicBool,
+) -> Result<(), InputError> {
+    let point = PixelPoint::try_from(point).map_err(InputError::NotDispatched)?;
+    let mut gesture = Gesture {
+        pointer,
+        cancelled,
+        held: false,
+        dispatched: false,
+    };
+    let result = (|| {
+        gesture.move_to(point)?;
+        gesture.button(true)?;
+        gesture.wait(50)?;
+        gesture.button(false)?;
+        gesture.check()
+    })();
+    gesture.release()?;
+    result
+}
+
+/// Windows, for Roblox: games draw and read input once per frame (about 16 ms at 60 fps). A press
+/// sent in the same instant the pointer lands, or released within one frame, can be
+/// missed (Roblox, issue #25), so each press waits a few frames after the pointer
+/// arrives, and the pointer glides onto every square it presses instead of jumping.
+/// Measured on a Roblox board: 8 glide points, a 40 ms pause and a 50 ms press took 24
+/// clicks out of 24; 6 points took 19 of 24 and 4 points half. Keep these as short as
+/// that allows: every millisecond here is paid on every move.
+pub const WINDOWS_SETTLE_MS: u64 = 45;
+pub const WINDOWS_HOLD_MS: u64 = 50;
+pub const WINDOWS_CLICK_GAP_MS: u64 = 80;
+/// Pause between glide points: about one frame on a 120 Hz display.
+pub const WINDOWS_GLIDE_STEP_MS: u64 = 8;
+const WINDOWS_GLIDE_POINTS: usize = 8;
+/// Points from `start` (excluded) to `end` (included) for a short pointer glide (about
+/// 64 ms), eased in and out so it starts and stops softly.
+pub fn windows_glide_path(start: Point, end: Point) -> Result<Vec<PixelPoint>, String> {
+    let first = PixelPoint::try_from(start)?;
+    let steps = WINDOWS_GLIDE_POINTS;
+    let mut path = Vec::with_capacity(steps);
+    for step in 1..steps {
+        let t = step as f64 / steps as f64;
+        let eased = t * t * (3.0 - 2.0 * t);
+        path.push(PixelPoint::try_from(Point {
+            x: start.x + (end.x - start.x) * eased,
+            y: start.y + (end.y - start.y) * eased,
+        })?);
+    }
+    path.push(PixelPoint::try_from(end)?);
+    path.dedup();
+    path.retain(|point| *point != first);
+    if path.is_empty() {
+        path.push(first);
+    }
+    Ok(path)
+}
+pub fn windows_glide_move(
+    pointer: &mut impl Pointer,
+    start: Point,
+    end: Point,
+    mode: MoveMode,
+    cancelled: &AtomicBool,
+) -> Result<(), InputError> {
+    let started = std::time::Instant::now();
+    let first = PixelPoint::try_from(start).map_err(InputError::NotDispatched)?;
+    let last = PixelPoint::try_from(end).map_err(InputError::NotDispatched)?;
+    let path = windows_glide_path(start, end).map_err(InputError::NotDispatched)?;
+    let mut gesture = Gesture {
+        pointer,
+        cancelled,
+        held: false,
+        dispatched: false,
+    };
+    let result = (|| {
+        gesture.approach(first)?;
+        gesture.wait(WINDOWS_SETTLE_MS)?;
+        gesture.press_at(first)?;
+        match mode {
+            MoveMode::Drag => {
+                gesture.wait(20)?;
+                glide(&mut gesture, first, &path)?;
+                gesture.wait(30)?;
+                gesture.return_to(last)?;
+                gesture.button(false)?;
+            }
+            MoveMode::Click => {
+                gesture.wait(WINDOWS_HOLD_MS)?;
+                gesture.button(false)?;
+                gesture.wait(WINDOWS_CLICK_GAP_MS)?;
+                glide(&mut gesture, first, &path)?;
+                gesture.wait(WINDOWS_SETTLE_MS)?;
+                gesture.press_at(last)?;
+                gesture.wait(WINDOWS_HOLD_MS)?;
+                gesture.button(false)?;
+            }
+        }
+        gesture.check()
+    })();
+    // Cleanup failure is more serious than the original error: a button may remain held.
+    gesture.release()?;
+    log::debug!(target:"input", "Roblox {mode:?} gesture completed in {:?}: {}", started.elapsed(),
+        if result.is_ok() { "delivered" } else { "stopped or failed" });
+    result
+}
+
+/// Move through `path` one frame apart, skipping points that round to the same pixel.
+fn glide<P: Pointer>(
+    gesture: &mut Gesture<'_, P>,
+    from: PixelPoint,
+    path: &[PixelPoint],
+) -> Result<(), InputError> {
+    let mut previous = from;
+    for &point in path {
+        if point != previous {
+            gesture.move_to(point)?;
+            previous = point;
+            gesture.wait(WINDOWS_GLIDE_STEP_MS)?;
+        }
+    }
+    Ok(())
 }
 
 /// macOS: the same press/move/release steps at a human pace. Browsers on macOS drop
@@ -419,7 +598,7 @@ pub fn mac_tap(
     gesture.release()?;
     result
 }
-pub fn windows_tap(
+pub fn windows_glide_tap(
     pointer: &mut impl Pointer,
     point: Point,
     cancelled: &AtomicBool,
@@ -432,9 +611,10 @@ pub fn windows_tap(
         dispatched: false,
     };
     let result = (|| {
-        gesture.move_to(point)?;
-        gesture.button(true)?;
-        gesture.wait(50)?;
+        gesture.approach(point)?;
+        gesture.wait(WINDOWS_SETTLE_MS)?;
+        gesture.press_at(point)?;
+        gesture.wait(WINDOWS_HOLD_MS)?;
         gesture.button(false)?;
         gesture.check()
     })();

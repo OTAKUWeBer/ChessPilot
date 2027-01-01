@@ -39,6 +39,10 @@ On a real Mac, also check that the ChessPilot window stays above the browser aft
 
 The probe step also opens a plain AppKit window (`tool/macos_click_target.swift`) and checks that ChessPilot's real drag and click gestures reach it: three presses, three releases and at least one drag event. The first Mac user report showed moves sent but never received: the pointer was warped, and macOS ignores mouse input for about 0.25 s after a warp. Input now moves the pointer with posted events at a human pace, and Play and Auto first hand focus back to the board's app.
 
+### Roblox input (issue #25)
+
+`native/runtime/tests/desktop.rs` checks both Windows timings: the fast one used for browsers and the gliding one used when `RobloxPlayerBeta.exe` owns the window under the board. The opt-in live test (`CHESSPILOT_DESKTOP_TEST=1 cargo test -p chesspilot-runtime --test windows_desktop --locked -- --ignored`) registers for raw mouse input and fails if a move sends no absolute and relative mouse movement, as the 3.4.0 build did. On 1 January 2027, in Phonk Chess on Windows 11, gliding 8 points onto a piece and clicking 40 ms later selected it 24 times out of 24; jumping onto it selected 3 of 12, and 6 and 4 glide points selected 19 of 24 and 6 of 12. The 3.4.1 release build then played a Drag move in a real game from Alt+Shift+P.
+
 ## Windows and desktop packaging
 
 ### Isolated packaging check

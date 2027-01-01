@@ -7,6 +7,7 @@ use chesspilot_runtime::desktop::{
     Capture,
 };
 use std::{
+    mem::size_of,
     ptr::{null, null_mut},
     sync::{atomic::AtomicBool, Mutex},
     time::{Duration, Instant},
@@ -23,12 +24,19 @@ use windows_sys::Win32::{
             GetThreadDpiAwarenessContext, SetThreadDpiAwarenessContext,
             DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2,
         },
-        Input::KeyboardAndMouse::{GetAsyncKeyState, VK_LBUTTON},
+        Input::{
+            GetRawInputData,
+            KeyboardAndMouse::{GetAsyncKeyState, VK_LBUTTON},
+            RegisterRawInputDevices, HRAWINPUT, RAWINPUT, RAWINPUTDEVICE, RAWINPUTHEADER,
+            RIDEV_INPUTSINK, RIDEV_REMOVE, RID_INPUT, RIM_TYPEMOUSE,
+        },
         WindowsAndMessaging::*,
     },
 };
 
 static EVENTS: Mutex<Vec<(u32, i32, i32)>> = Mutex::new(Vec::new());
+/// Raw mouse moves as games see them: (absolute?, x, y).
+static RAW: Mutex<Vec<(bool, i32, i32)>> = Mutex::new(Vec::new());
 fn physical_cursor() -> (i32, i32) {
     unsafe {
         let previous = SetThreadDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
@@ -46,6 +54,30 @@ unsafe extern "system" fn window_proc(
     lparam: LPARAM,
 ) -> LRESULT {
     match message {
+        WM_INPUT => {
+            unsafe {
+                let mut raw: RAWINPUT = std::mem::zeroed();
+                let mut size = size_of::<RAWINPUT>() as u32;
+                let read = GetRawInputData(
+                    lparam as HRAWINPUT,
+                    RID_INPUT,
+                    (&mut raw as *mut RAWINPUT).cast(),
+                    &mut size,
+                    size_of::<RAWINPUTHEADER>() as u32,
+                );
+                if read != u32::MAX && raw.header.dwType == RIM_TYPEMOUSE {
+                    let mouse = raw.data.mouse;
+                    if mouse.lLastX != 0 || mouse.lLastY != 0 {
+                        RAW.lock().unwrap().push((
+                            mouse.usFlags & 1 != 0, // MOUSE_MOVE_ABSOLUTE
+                            mouse.lLastX,
+                            mouse.lLastY,
+                        ));
+                    }
+                }
+                DefWindowProcW(hwnd, message, wparam, lparam)
+            }
+        }
         WM_LBUTTONDOWN | WM_LBUTTONUP => {
             EVENTS.lock().unwrap().push((
                 message,
@@ -126,6 +158,19 @@ impl Target {
             SetThreadDpiAwarenessContext(old_dpi);
             assert!(!hwnd.is_null(), "{}", std::io::Error::last_os_error());
             UpdateWindow(hwnd);
+            // Listen like a game: raw mouse input, even while another window has focus.
+            let device = RAWINPUTDEVICE {
+                usUsagePage: 1,
+                usUsage: 2,
+                dwFlags: RIDEV_INPUTSINK,
+                hwndTarget: hwnd,
+            };
+            assert_ne!(
+                RegisterRawInputDevices(&device, 1, size_of::<RAWINPUTDEVICE>() as u32),
+                0,
+                "{}",
+                std::io::Error::last_os_error()
+            );
             Self { hwnd, name, cursor }
         }
     }
@@ -157,6 +202,13 @@ impl Target {
 impl Drop for Target {
     fn drop(&mut self) {
         unsafe {
+            let device = RAWINPUTDEVICE {
+                usUsagePage: 1,
+                usUsage: 2,
+                dwFlags: RIDEV_REMOVE,
+                hwndTarget: null_mut(),
+            };
+            RegisterRawInputDevices(&device, 1, size_of::<RAWINPUTDEVICE>() as u32);
             DestroyWindow(self.hwnd);
             UnregisterClassW(self.name.as_ptr(), GetModuleHandleW(null()));
             SetCursorPos(self.cursor.x, self.cursor.y);
@@ -218,6 +270,7 @@ fn real_primary_capture_and_pointer_delivery_to_owned_window() {
     for mode in [MoveMode::Drag, MoveMode::Click] {
         target.pump();
         EVENTS.lock().unwrap().clear();
+        RAW.lock().unwrap().clear();
         let start = Point { x: 140., y: 140. };
         let end = Point { x: 440., y: 340. };
         for point in [start, end] {
@@ -246,6 +299,17 @@ fn real_primary_capture_and_pointer_delivery_to_owned_window() {
             ]
         };
         assert_eq!(target.button_events(expected.len()), expected);
+        // Issue #25: games that read raw input must see the pointer move, both as an
+        // absolute position and as relative deltas.
+        let raw = RAW.lock().unwrap().clone();
+        assert!(
+            raw.iter().any(|(absolute, ..)| *absolute),
+            "{mode:?}: no absolute raw move: {raw:?}"
+        );
+        assert!(
+            raw.iter().any(|(absolute, ..)| !*absolute),
+            "{mode:?}: no relative raw move: {raw:?}"
+        );
         assert!(
             unsafe { GetAsyncKeyState(VK_LBUTTON as i32) } >= 0,
             "Mouse remained held"

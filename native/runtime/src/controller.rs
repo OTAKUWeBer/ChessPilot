@@ -91,10 +91,36 @@ impl Automation for desktop::windows::WindowsPointer {
         mode: MoveMode,
         cancelled: &AtomicBool,
     ) -> Result<(), InputError> {
-        desktop::input::windows_move(self, start, end, mode, cancelled)
+        let first =
+            desktop::input::PixelPoint::try_from(start).map_err(InputError::NotDispatched)?;
+        if self
+            .focus_window_at(first, cancelled)
+            .map_err(|e| focus_error(e, cancelled))?
+        {
+            desktop::input::windows_glide_move(self, start, end, mode, cancelled)
+        } else {
+            desktop::input::windows_move(self, start, end, mode, cancelled)
+        }
     }
     fn tap(&mut self, point: Point, cancelled: &AtomicBool) -> Result<(), InputError> {
-        desktop::input::windows_tap(self, point, cancelled)
+        let target =
+            desktop::input::PixelPoint::try_from(point).map_err(InputError::NotDispatched)?;
+        if self
+            .focus_window_at(target, cancelled)
+            .map_err(|e| focus_error(e, cancelled))?
+        {
+            desktop::input::windows_glide_tap(self, point, cancelled)
+        } else {
+            desktop::input::windows_tap(self, point, cancelled)
+        }
+    }
+}
+#[cfg(windows)]
+fn focus_error(error: String, cancelled: &AtomicBool) -> InputError {
+    if cancelled.load(Ordering::Acquire) {
+        InputError::Cancelled { dispatched: false }
+    } else {
+        InputError::NotDispatched(error)
     }
 }
 #[cfg(target_os = "macos")]

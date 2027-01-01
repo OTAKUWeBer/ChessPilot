@@ -81,6 +81,7 @@ The same bundled [detection model](assets/models/chess_detection.onnx.sha256) is
 
 ## What's new in 3.4
 
+- **Roblox chess (3.4.1):** moves now land on Roblox boards such as Phonk Chess and RoChess, in Click and Drag mode. Other sites keep their speed. See the [3.4.1 release notes](docs/releases/3.4.1.md).
 - **Shortcuts from any window:** <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>P</kbd> plays the next move, <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>A</kbd> turns Auto on or off and <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>S</kbd> stops, without clicking ChessPilot first. See [Desktop shortcuts](#desktop-shortcuts).
 
 From 3.3:
@@ -94,7 +95,7 @@ From 3.3:
 - **3.3.2:** Auto keeps going through one-off misreads, and the Mac app is no longer experimental.
 - **3.3.3:** Windows portable updates install from the app, and the update pop-up fits every screen. Portable users on 3.3.0 to 3.3.2 need to download 3.3.3 once by hand.
 
-3.2 added Maia, a human-like engine with a rating slider, and the Mac app. See the [3.4.0 release notes](docs/releases/3.4.0.md) for download choices, upgrades and limitations.
+3.2 added Maia, a human-like engine with a rating slider, and the Mac app. See the [3.4.1 release notes](docs/releases/3.4.1.md) for download choices, upgrades and limitations.
 
 ## Demo
 

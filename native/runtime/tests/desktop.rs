@@ -6,7 +6,10 @@ use chesspilot_core::{
 };
 use chesspilot_runtime::{
     desktop::{
-        input::{mac_move, mac_tap, windows_move, windows_tap, InputError, PixelPoint, Pointer},
+        input::{
+            mac_move, mac_tap, windows_glide_move, windows_glide_path, windows_glide_tap,
+            windows_move, windows_tap, InputError, PixelPoint, Pointer,
+        },
         observe, Capture, CaptureBounds, CapturedFrame,
     },
     vision::{BoardReader, Predictor, RgbFrame},
@@ -216,7 +219,7 @@ fn points() -> (Point, Point) {
     (Point { x: 10.5, y: 20.5 }, Point { x: 80.5, y: 90.5 })
 }
 #[test]
-fn windows_timer_oversleep_counts_toward_the_requested_gesture_delay() {
+fn roblox_timer_oversleep_counts_toward_the_requested_gesture_delay() {
     struct SlowTimer {
         waits: usize,
         buttons: Vec<bool>,
@@ -239,7 +242,7 @@ fn windows_timer_oversleep_counts_toward_the_requested_gesture_delay() {
         buttons: Vec::new(),
     };
     let (start, end) = points();
-    windows_move(
+    windows_glide_move(
         &mut pointer,
         start,
         end,
@@ -247,14 +250,16 @@ fn windows_timer_oversleep_counts_toward_the_requested_gesture_delay() {
         &AtomicBool::new(false),
     )
     .unwrap();
+    // Each 25 ms wake covers 25 ms: 45+50+80+(8 glide steps x 8)+45+50 ms take
+    // 2+2+4+8+2+2 wakes, not 70 five-millisecond slices.
     assert_eq!(
-        pointer.waits, 2,
+        pointer.waits, 20,
         "A late wake must not repeat the remaining 5 ms slices"
     );
     assert_eq!(pointer.buttons, [true, false, true, false]);
 }
 #[test]
-fn windows_drag_and_click_preserve_gesture_order_and_timing() {
+fn roblox_drag_and_click_preserve_gesture_order_and_timing() {
     for mode in [MoveMode::Drag, MoveMode::Click] {
         let cancelled = AtomicBool::new(false);
         let mut pointer = Recording {
@@ -264,30 +269,34 @@ fn windows_drag_and_click_preserve_gesture_order_and_timing() {
             cancelled: &cancelled,
         };
         let (start, end) = points();
-        windows_move(&mut pointer, start, end, mode, &cancelled).unwrap();
+        windows_glide_move(&mut pointer, start, end, mode, &cancelled).unwrap();
         let physical: Vec<_> = pointer
             .events
             .iter()
             .filter(|e| !matches!(e, Event::Wait(_)))
             .cloned()
             .collect();
+        // The glide is eased: short steps near both ends, longer ones in the middle.
+        let glide = windows_glide_path(start, end).unwrap();
+        assert_eq!(glide.len(), 8);
+        assert_eq!(glide.last(), Some(&PixelPoint { x: 80, y: 90 }));
         let expected = if mode == MoveMode::Drag {
-            vec![
+            let mut events = vec![
                 Event::Move(PixelPoint { x: 10, y: 20 }),
                 Event::Button(true),
-                Event::Move(PixelPoint { x: 46, y: 56 }),
-                Event::Move(PixelPoint { x: 80, y: 90 }),
-                Event::Button(false),
-            ]
+            ];
+            events.extend(glide.iter().map(|&point| Event::Move(point)));
+            events.push(Event::Button(false));
+            events
         } else {
-            vec![
+            let mut events = vec![
                 Event::Move(PixelPoint { x: 10, y: 20 }),
                 Event::Button(true),
                 Event::Button(false),
-                Event::Move(PixelPoint { x: 80, y: 90 }),
-                Event::Button(true),
-                Event::Button(false),
-            ]
+            ];
+            events.extend(glide.iter().map(|&point| Event::Move(point)));
+            events.extend([Event::Button(true), Event::Button(false)]);
+            events
         };
         assert_eq!(physical, expected);
         let elapsed: u64 = pointer
@@ -295,14 +304,83 @@ fn windows_drag_and_click_preserve_gesture_order_and_timing() {
             .iter()
             .map(|e| if let Event::Wait(ms) = e { *ms } else { 0 })
             .sum();
-        assert_eq!(elapsed, if mode == MoveMode::Drag { 100 } else { 40 });
+        assert_eq!(elapsed, if mode == MoveMode::Drag { 159 } else { 334 });
+        // Games read input once per frame: no press may follow a pointer move at once,
+        // and no click may be released within one 16 ms frame.
+        let waited_before = |index: usize| -> u64 {
+            pointer.events[..index]
+                .iter()
+                .rev()
+                .take_while(|e| matches!(e, Event::Wait(_)))
+                .map(|e| if let Event::Wait(ms) = e { *ms } else { 0 })
+                .sum()
+        };
+        for (index, event) in pointer.events.iter().enumerate() {
+            match event {
+                Event::Button(true) => assert!(waited_before(index) >= 45, "{mode:?} press"),
+                Event::Button(false) => assert!(waited_before(index) >= 30, "{mode:?} release"),
+                _ => {}
+            }
+        }
     }
 }
 #[test]
-fn cancellation_or_failure_never_replays_and_always_attempts_button_release() {
+fn roblox_glides_onto_the_first_square_from_where_the_pointer_is() {
+    // Roblox drops clicks on a square the pointer jumped onto (issue #25).
+    struct FromAfar {
+        at: PixelPoint,
+        moves: Vec<PixelPoint>,
+        presses: Vec<(PixelPoint, bool)>,
+    }
+    impl Pointer for FromAfar {
+        fn move_to(&mut self, point: PixelPoint) -> Result<(), String> {
+            self.moves.push(point);
+            self.at = point;
+            // A point between two monitors is clipped; the glide must carry on.
+            if (250..=350).contains(&point.x) {
+                Err("Pointer position was clipped or changed".into())
+            } else {
+                Ok(())
+            }
+        }
+        fn left_button(&mut self, down: bool) -> Result<(), String> {
+            self.presses.push((self.at, down));
+            Ok(())
+        }
+        fn position(&mut self) -> Option<PixelPoint> {
+            Some(self.at)
+        }
+        fn wait(&mut self, duration: Duration) -> Duration {
+            duration
+        }
+    }
+    let (start, end) = points();
+    for tap in [false, true] {
+        let mut pointer = FromAfar {
+            at: PixelPoint { x: 500, y: 20 },
+            moves: vec![],
+            presses: vec![],
+        };
+        let cancelled = AtomicBool::new(false);
+        if tap {
+            windows_glide_tap(&mut pointer, start, &cancelled).unwrap();
+        } else {
+            windows_glide_move(&mut pointer, start, end, MoveMode::Click, &cancelled).unwrap();
+        }
+        let first = PixelPoint { x: 10, y: 20 };
+        let arrival = pointer.moves.iter().position(|p| *p == first).unwrap();
+        assert!(arrival >= 7, "glided in through {arrival} points");
+        assert!(pointer.moves[..arrival]
+            .windows(2)
+            .all(|pair| pair[1].x < pair[0].x));
+        assert_eq!(pointer.presses[0], (first, true));
+    }
+}
+#[test]
+fn roblox_cancellation_or_failure_never_replays_and_always_attempts_button_release() {
     for mode in [MoveMode::Drag, MoveMode::Click] {
         for stopped in [false, true] {
-            for index in 0..30 {
+            for index in 0..260 {
                 let cancelled = AtomicBool::new(false);
                 let mut pointer = Recording {
                     events: vec![],
@@ -312,7 +390,7 @@ fn cancellation_or_failure_never_replays_and_always_attempts_button_release() {
                 };
                 // Inject OS failure only at physical events; cancellation can happen at any wait.
                 let (start, end) = points();
-                windows_move(&mut pointer, start, end, mode, &cancelled).unwrap();
+                windows_glide_move(&mut pointer, start, end, mode, &cancelled).unwrap();
                 if index >= pointer.events.len() {
                     continue;
                 }
@@ -325,7 +403,7 @@ fn cancellation_or_failure_never_replays_and_always_attempts_button_release() {
                 } else {
                     pointer.fail_at = Some(index);
                 }
-                let result = windows_move(&mut pointer, start, end, mode, &cancelled);
+                let result = windows_glide_move(&mut pointer, start, end, mode, &cancelled);
                 if stopped
                     && index == pointer.events.len() - 1
                     && pointer.events[index] == Event::Button(false)
@@ -360,7 +438,7 @@ fn cancellation_or_failure_never_replays_and_always_attempts_button_release() {
 }
 
 #[test]
-fn invalid_or_already_cancelled_input_sends_no_events() {
+fn roblox_invalid_or_already_cancelled_input_sends_no_events() {
     for cancelled in [false, true] {
         let flag = AtomicBool::new(cancelled);
         let mut pointer = Recording {
@@ -373,15 +451,16 @@ fn invalid_or_already_cancelled_input_sends_no_events() {
         if !cancelled {
             start.x = f64::NAN;
         }
-        let result = windows_move(&mut pointer, start, end, MoveMode::Drag, &flag);
+        let result = windows_glide_move(&mut pointer, start, end, MoveMode::Drag, &flag);
         assert!(result.is_err());
         assert!(pointer.events.is_empty());
     }
 }
 
 #[test]
-fn promotion_tap_uses_fifty_milliseconds_and_releases_on_cancellation() {
-    for stop_at in [None, Some(3)] {
+fn roblox_promotion_tap_glides_in_then_holds_and_releases_on_cancellation() {
+    // Index 14 is a wait inside the hold: move, ten 5 ms settle waits, press, ...
+    for stop_at in [None, Some(14)] {
         let flag = AtomicBool::new(false);
         let mut pointer = Recording {
             events: vec![],
@@ -389,7 +468,7 @@ fn promotion_tap_uses_fifty_milliseconds_and_releases_on_cancellation() {
             stop_at,
             cancelled: &flag,
         };
-        let result = windows_tap(&mut pointer, Point { x: 10., y: 20. }, &flag);
+        let result = windows_glide_tap(&mut pointer, Point { x: 10., y: 20. }, &flag);
         if stop_at.is_some() {
             assert!(matches!(
                 result,
@@ -403,7 +482,8 @@ fn promotion_tap_uses_fifty_milliseconds_and_releases_on_cancellation() {
                     .iter()
                     .filter(|e| matches!(e, Event::Wait(5)))
                     .count(),
-                10
+                19,
+                "45 ms settle before the press, then a 50 ms hold"
             );
         }
         assert_eq!(
@@ -519,4 +599,303 @@ fn mac_tap_and_cancelled_drag_always_release_held_button() {
             .find(|e| matches!(e, Event::Button(_))),
         Some(&Event::Button(false))
     );
+}
+
+#[cfg(windows)]
+#[test]
+fn windows_absolute_coordinates_map_back_to_the_same_pixel() {
+    use chesspilot_runtime::desktop::windows::absolute_coordinate;
+    // Windows maps an absolute unit u back to origin + u * (size - 1) / 65535 (rounded).
+    for (origin, size) in [(0, 1920), (-1920, 3840), (0, 2560), (-1280, 4480), (0, 7)] {
+        for pixel in origin..origin + size {
+            let unit = absolute_coordinate(pixel, origin, size).unwrap();
+            assert!((0..=65535).contains(&unit));
+            let back = origin as f64 + unit as f64 * (size - 1) as f64 / 65535.0;
+            assert_eq!(back.round() as i32, pixel, "origin {origin}, size {size}");
+        }
+        assert_eq!(absolute_coordinate(origin - 1, origin, size), None);
+        assert_eq!(absolute_coordinate(origin + size, origin, size), None);
+    }
+}
+
+#[test]
+fn roblox_never_presses_after_the_mouse_was_moved_and_drops_drags_on_target() {
+    // The user moves the mouse during the pause before a press: nothing is clicked.
+    struct Nudged {
+        buttons: Vec<bool>,
+        moves: Vec<PixelPoint>,
+        moved_at: usize,
+        checks: usize,
+    }
+    impl Pointer for Nudged {
+        fn move_to(&mut self, point: PixelPoint) -> Result<(), String> {
+            self.moves.push(point);
+            Ok(())
+        }
+        fn left_button(&mut self, down: bool) -> Result<(), String> {
+            self.buttons.push(down);
+            Ok(())
+        }
+        fn still_at(&mut self, _: PixelPoint) -> Result<bool, String> {
+            self.checks += 1;
+            Ok(self.checks != self.moved_at)
+        }
+        fn wait(&mut self, duration: Duration) -> Duration {
+            duration
+        }
+    }
+    let (start, end) = points();
+    for mode in [MoveMode::Drag, MoveMode::Click] {
+        let mut pointer = Nudged {
+            buttons: vec![],
+            moves: vec![],
+            moved_at: 1,
+            checks: 0,
+        };
+        let result = windows_glide_move(&mut pointer, start, end, mode, &AtomicBool::new(false));
+        assert!(
+            matches!(result, Err(InputError::NotDispatched(_))),
+            "{mode:?}"
+        );
+        assert!(
+            pointer.buttons.is_empty(),
+            "{mode:?}: clicked after the mouse moved"
+        );
+    }
+    // Moved before the second click: the first click happened, the second never does.
+    let mut pointer = Nudged {
+        buttons: vec![],
+        moves: vec![],
+        moved_at: 2,
+        checks: 0,
+    };
+    let result = windows_glide_move(
+        &mut pointer,
+        start,
+        end,
+        MoveMode::Click,
+        &AtomicBool::new(false),
+    );
+    assert!(matches!(result, Err(InputError::Uncertain(_))));
+    assert_eq!(pointer.buttons, [true, false]);
+    // Moved before a drag's release: the pointer goes back to the target, then releases.
+    let mut pointer = Nudged {
+        buttons: vec![],
+        moves: vec![],
+        moved_at: 2,
+        checks: 0,
+    };
+    windows_glide_move(
+        &mut pointer,
+        start,
+        end,
+        MoveMode::Drag,
+        &AtomicBool::new(false),
+    )
+    .unwrap();
+    assert_eq!(pointer.buttons, [true, false]);
+    let tail = &pointer.moves[pointer.moves.len() - 2..];
+    assert_eq!(tail, [PixelPoint { x: 80, y: 90 }; 2]);
+}
+#[test]
+fn fast_timer_oversleep_counts_toward_the_requested_gesture_delay() {
+    struct SlowTimer {
+        waits: usize,
+        buttons: Vec<bool>,
+    }
+    impl Pointer for SlowTimer {
+        fn move_to(&mut self, _: PixelPoint) -> Result<(), String> {
+            Ok(())
+        }
+        fn left_button(&mut self, down: bool) -> Result<(), String> {
+            self.buttons.push(down);
+            Ok(())
+        }
+        fn wait(&mut self, _: Duration) -> Duration {
+            self.waits += 1;
+            Duration::from_millis(25)
+        }
+    }
+    let mut pointer = SlowTimer {
+        waits: 0,
+        buttons: Vec::new(),
+    };
+    let (start, end) = points();
+    windows_move(
+        &mut pointer,
+        start,
+        end,
+        MoveMode::Click,
+        &AtomicBool::new(false),
+    )
+    .unwrap();
+    assert_eq!(
+        pointer.waits, 2,
+        "A late wake must not repeat the remaining 5 ms slices"
+    );
+    assert_eq!(pointer.buttons, [true, false, true, false]);
+}
+#[test]
+fn fast_drag_and_click_preserve_gesture_order_and_timing() {
+    for mode in [MoveMode::Drag, MoveMode::Click] {
+        let cancelled = AtomicBool::new(false);
+        let mut pointer = Recording {
+            events: vec![],
+            fail_at: None,
+            stop_at: None,
+            cancelled: &cancelled,
+        };
+        let (start, end) = points();
+        windows_move(&mut pointer, start, end, mode, &cancelled).unwrap();
+        let physical: Vec<_> = pointer
+            .events
+            .iter()
+            .filter(|e| !matches!(e, Event::Wait(_)))
+            .cloned()
+            .collect();
+        let expected = if mode == MoveMode::Drag {
+            vec![
+                Event::Move(PixelPoint { x: 10, y: 20 }),
+                Event::Button(true),
+                Event::Move(PixelPoint { x: 46, y: 56 }),
+                Event::Move(PixelPoint { x: 80, y: 90 }),
+                Event::Button(false),
+            ]
+        } else {
+            vec![
+                Event::Move(PixelPoint { x: 10, y: 20 }),
+                Event::Button(true),
+                Event::Button(false),
+                Event::Move(PixelPoint { x: 80, y: 90 }),
+                Event::Button(true),
+                Event::Button(false),
+            ]
+        };
+        assert_eq!(physical, expected);
+        let elapsed: u64 = pointer
+            .events
+            .iter()
+            .map(|e| if let Event::Wait(ms) = e { *ms } else { 0 })
+            .sum();
+        assert_eq!(elapsed, if mode == MoveMode::Drag { 100 } else { 40 });
+    }
+}
+#[test]
+fn fast_cancellation_or_failure_never_replays_and_always_attempts_button_release() {
+    for mode in [MoveMode::Drag, MoveMode::Click] {
+        for stopped in [false, true] {
+            for index in 0..30 {
+                let cancelled = AtomicBool::new(false);
+                let mut pointer = Recording {
+                    events: vec![],
+                    fail_at: None,
+                    stop_at: None,
+                    cancelled: &cancelled,
+                };
+                // Inject OS failure only at physical events; cancellation can happen at any wait.
+                let (start, end) = points();
+                windows_move(&mut pointer, start, end, mode, &cancelled).unwrap();
+                if index >= pointer.events.len() {
+                    continue;
+                }
+                if !stopped && matches!(pointer.events[index], Event::Wait(_)) {
+                    continue;
+                }
+                pointer.events.clear();
+                if stopped {
+                    pointer.stop_at = Some(index);
+                } else {
+                    pointer.fail_at = Some(index);
+                }
+                let result = windows_move(&mut pointer, start, end, mode, &cancelled);
+                if stopped
+                    && index == pointer.events.len() - 1
+                    && pointer.events[index] == Event::Button(false)
+                {
+                    assert!(matches!(result, Err(InputError::Cancelled { .. })));
+                } else {
+                    assert!(result.is_err(), "mode {mode:?}, index {index}");
+                }
+                if pointer.events.contains(&Event::Button(true)) {
+                    assert_eq!(
+                        pointer
+                            .events
+                            .iter()
+                            .rev()
+                            .find(|e| matches!(e, Event::Button(_))),
+                        Some(&Event::Button(false))
+                    );
+                }
+                assert!(
+                    pointer.events.len() <= index + 3,
+                    "No replay after a failure"
+                );
+                if !stopped && index == 0 {
+                    assert!(matches!(result, Err(InputError::NotDispatched(_))));
+                }
+                if !stopped && index > 0 {
+                    assert!(matches!(result, Err(InputError::Uncertain(_))));
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn fast_invalid_or_already_cancelled_input_sends_no_events() {
+    for cancelled in [false, true] {
+        let flag = AtomicBool::new(cancelled);
+        let mut pointer = Recording {
+            events: vec![],
+            fail_at: None,
+            stop_at: None,
+            cancelled: &flag,
+        };
+        let (mut start, end) = points();
+        if !cancelled {
+            start.x = f64::NAN;
+        }
+        let result = windows_move(&mut pointer, start, end, MoveMode::Drag, &flag);
+        assert!(result.is_err());
+        assert!(pointer.events.is_empty());
+    }
+}
+
+#[test]
+fn fast_promotion_tap_uses_fifty_milliseconds_and_releases_on_cancellation() {
+    for stop_at in [None, Some(3)] {
+        let flag = AtomicBool::new(false);
+        let mut pointer = Recording {
+            events: vec![],
+            fail_at: None,
+            stop_at,
+            cancelled: &flag,
+        };
+        let result = windows_tap(&mut pointer, Point { x: 10., y: 20. }, &flag);
+        if stop_at.is_some() {
+            assert!(matches!(
+                result,
+                Err(InputError::Cancelled { dispatched: true })
+            ));
+        } else {
+            result.unwrap();
+            assert_eq!(
+                pointer
+                    .events
+                    .iter()
+                    .filter(|e| matches!(e, Event::Wait(5)))
+                    .count(),
+                10
+            );
+        }
+        assert_eq!(
+            pointer
+                .events
+                .iter()
+                .filter(|e| **e == Event::Button(true))
+                .count(),
+            1
+        );
+        assert_eq!(pointer.events.last(), Some(&Event::Button(false)));
+    }
 }
